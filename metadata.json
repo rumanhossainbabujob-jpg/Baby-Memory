@@ -1,0 +1,6 @@
+{
+  "name": "Baby Memory",
+  "description": "Every Stitch Holds a Memory — Bespoke handmade baby memory blankets and heirloom quilts crafted from your baby's cherished clothes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

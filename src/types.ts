@@ -1,0 +1,231 @@
+export type PageRoute =
+  | 'home'
+  | 'shop'
+  | 'product'
+  | 'custom'
+  | 'how-it-works'
+  | 'fabric-guide'
+  | 'gallery'
+  | 'about'
+  | 'contact'
+  | 'faq'
+  | 'cart'
+  | 'checkout'
+  | 'confirmation'
+  | 'track-order'
+  | 'privacy'
+  | 'terms'
+  | 'admin'
+  | 'setup';
+
+export type OrderStatus =
+  | 'Order Placed'
+  | 'Awaiting Clothes'
+  | 'Clothes Dispatched'
+  | 'Clothes Received'
+  | 'Fabric Inspection'
+  | 'Ready for Production'
+  | 'Production'
+  | 'Quality Check'
+  | 'Shipped'
+  | 'Delivered'
+  | 'Cancelled';
+
+export type PaymentStatus =
+  | 'Unpaid'
+  | 'Pending Verification'
+  | 'Verified'
+  | 'Rejected'
+  | 'Refunded';
+
+export type PaymentMethod =
+  | 'bKash'
+  | 'Nagad'
+  | 'Bank Transfer'
+  | 'Cash on Delivery';
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface BlanketSize {
+  id: string;
+  product_id: string;
+  size_code: string;
+  label: string;
+  dimensions: string;
+  min_clothes_qty: number;
+  max_clothes_qty?: number | null;
+  price: number;
+  production_days_min: number;
+  production_days_max: number;
+  is_available: boolean;
+  sort_order: number;
+}
+
+export interface ProductImage {
+  id: string;
+  product_id: string;
+  image_url: string;
+  alt_text: string;
+  is_primary: boolean;
+  sort_order: number;
+}
+
+export interface Product {
+  id: string;
+  category_id?: string | null;
+  category?: Category | null;
+  title: string;
+  slug: string;
+  subtitle?: string | null;
+  description: string;
+  craftsmanship_notes?: string | null;
+  care_instructions?: string | null;
+  is_customizable: boolean;
+  is_featured: boolean;
+  is_available: boolean;
+  base_embroidery_fee: number;
+  sort_order: number;
+  blanket_sizes: BlanketSize[];
+  product_images: ProductImage[];
+}
+
+export interface HomepageSlide {
+  id: string;
+  title: string;
+  description: string;
+  cta_label: string;
+  cta_target: string;
+  image_url: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface ReviewItem {
+  id: string;
+  product_id?: string | null;
+  customer_name: string;
+  baby_age_label?: string | null;
+  location?: string | null;
+  rating: number;
+  quote: string;
+  before_image_url?: string | null;
+  after_image_url?: string | null;
+  is_published: boolean;
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export interface GalleryItem {
+  title: string;
+  category: string;
+  beforeImage: string;
+  afterImage: string;
+  garmentsUsed: string;
+}
+
+export interface SiteSettings {
+  id?: string;
+  setting_key: string;
+  brand_name: string;
+  tagline: string;
+  currency: string;
+  courier_recipient_name: string;
+  courier_phone: string;
+  courier_address: string;
+  courier_instructions: string;
+  delivery_charge_inside: number;
+  delivery_charge_outside: number;
+  whatsapp_number: string;
+  facebook_url: string;
+  messenger_url: string;
+  support_email: string;
+  payment_instructions: Record<string, string>;
+  about_story: string;
+  faq_items: FaqItem[];
+  gallery_items: GalleryItem[];
+  seo_title: string;
+  seo_description: string;
+  logo_url?: string | null;
+}
+
+export interface CustomDesignInput {
+  blanketSizeLabel: string;
+  babyName: string;
+  babyDob: string;
+  preferredColor: string;
+  designPreference: string;
+  specialMessage: string;
+  clothesCount: number;
+  clothesTypes: string;
+  referencePhotoPath: string;
+  referencePhotoPreview?: string;
+  additionalInstructions: string;
+}
+
+export interface CartItem {
+  cartItemId: string;
+  productId: string;
+  productTitle: string;
+  productImage: string;
+  blanketSizeId: string;
+  sizeLabel: string;
+  dimensions: string;
+  minClothesQty: number;
+  unitPrice: number;
+  includeEmbroidery: boolean;
+  embroideryFee: number;
+  quantity: number;
+  customDesign?: CustomDesignInput;
+}
+
+export interface TrackedOrder {
+  order_code: string;
+  status: OrderStatus;
+  payment_status: PaymentStatus;
+  total_amount: number;
+  currency: string;
+  created_at: string;
+  customer_first_name: string;
+  district: string;
+  items: Array<{
+    product_title: string;
+    size_label: string;
+    dimensions: string;
+    quantity: number;
+  }>;
+  fabric_submission?: {
+    status: string;
+    courier_company?: string | null;
+    tracking_number?: string | null;
+    dispatched_at?: string | null;
+    received_at?: string | null;
+  } | null;
+  courier_records: Array<{
+    direction: 'customer_to_studio' | 'studio_to_customer';
+    courier_company: string;
+    tracking_number: string;
+    delivery_status: string;
+    dispatch_date?: string | null;
+  }>;
+  timeline: Array<{
+    status: string;
+    note?: string | null;
+    created_at: string;
+  }>;
+}
+
+export interface HealthStatus {
+  configured: boolean;
+  hasPublicClient: boolean;
+  missingKeys: string[];
+}
