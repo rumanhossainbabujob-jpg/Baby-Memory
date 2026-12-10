@@ -179,10 +179,10 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
         <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-2.5 text-xs text-[#8D7C83]">
           <div className="flex items-center gap-2 text-[#3C3035] font-semibold text-sm">
             <Rocket className="w-4 h-4 text-[#C97891]" />
-            <span>5. Vercel Deployment</span>
+            <span>5. Render Deployment</span>
           </div>
           <p>
-            Import this repository in Vercel (Preset: Vite, Build: <code className="font-mono">npm run build</code>, Output: <code className="font-mono">dist</code>), add the 5 environment variables, and deploy. Full notes are saved in <code className="font-mono text-[#3C3035]">SETUP_AND_DEPLOY.md</code>.
+            Connect this GitHub repository as a <strong>Render Web Service</strong> (configured via <code className="font-mono text-[#3C3035]">render.yaml</code>), add the 5 Supabase environment variables, and deploy. Full notes are saved in <code className="font-mono text-[#3C3035]">SETUP_AND_DEPLOY.md</code>.
           </p>
           <div className="pt-1">
             <button

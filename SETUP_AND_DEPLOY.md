@@ -44,8 +44,10 @@ supabase functions deploy submit-courier
 supabase functions deploy submit-payment
 ```
 
-## 6. Deploying to Vercel
-1. Push your repository to GitHub.
-2. Import the project in **Vercel** (Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`).
-3. Add the environment variables above in Vercel **Settings → Environment Variables**.
-4. Deploy. All storefront routes, `/admin`, and `/track-order` resolve cleanly via `vercel.json`.
+## 6. Deploying to Render
+1. Push your repository to GitHub (includes `render.yaml` and `.npmrc`).
+2. Create a **New → Web Service** (or **Blueprint**) in **Render** and connect your GitHub repository.
+   - **Build Command:** `npm install --include=dev --legacy-peer-deps && npm run build`
+   - **Start Command:** `npm start`
+3. Add `NODE_ENV=production` and the 5 Supabase environment variables above in Render **Environment**.
+4. Deploy. Render serves both the React storefront and Express `/api/*` backend via `server.ts`.
