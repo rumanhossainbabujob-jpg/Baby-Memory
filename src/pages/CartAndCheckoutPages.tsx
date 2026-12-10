@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Trash2,
@@ -8,6 +8,8 @@ import {
   AlertCircle,
   Package,
   ShieldCheck,
+  Ticket,
+  Lock,
 } from 'lucide-react';
 import type {
   CartItem,
@@ -15,10 +17,13 @@ import type {
   PageRoute,
   PaymentMethod,
   SiteSettings,
+  UserCouponItem,
+  UserProfile,
 } from '../types';
 import { formatMoney, getCodAdvancePercent } from '../data/editorialDefaults';
 import { useLanguage } from '../i18n/LanguageContext';
 import { SafeImage } from '../components/SafeImage';
+import { getBrowserSupabase } from '../lib/supabase';
 
 export function CartDrawer({
   open,
@@ -308,17 +313,41 @@ export function CheckoutPage({
   items,
   settings,
   health,
+  memberUser,
+  memberProfile,
+  accessToken,
+  memberCoupons = [],
+  preselectedCouponCode,
+  onAuthChanged,
   onNavigate,
   onOrderConfirmed,
 }: {
   items: CartItem[];
   settings: SiteSettings;
   health: HealthStatus;
+  memberUser?: { id: string; email: string; fullName?: string } | null;
+  memberProfile?: UserProfile | null;
+  accessToken?: string;
+  memberCoupons?: UserCouponItem[];
+  preselectedCouponCode?: string;
+  onAuthChanged?: () => Promise<void>;
   onNavigate: (route: PageRoute) => void;
   onOrderConfirmed: (payload: ConfirmedOrderPayload) => void;
 }) {
-  const { lang, t, translateStatus } = useLanguage();
+  const { lang, t } = useLanguage();
   const [idempotencyKey] = useState(() => `bm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+
+  // Member Auth Gate State (required before ordering)
+  const [gateMode, setGateMode] = useState<'login' | 'register'>('register');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authFullName, setAuthFullName] = useState('');
+  const [authPhone, setAuthPhone] = useState('');
+  const [authAddress, setAuthAddress] = useState('');
+  const [authDistrict, setAuthDistrict] = useState('Dhaka');
+  const [authArea, setAuthArea] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authErr, setAuthErr] = useState('');
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -331,7 +360,7 @@ export function CheckoutPage({
   const [deliveryZone, setDeliveryZone] = useState<'inside' | 'outside'>('inside');
   const [customerNotes, setCustomerNotes] = useState('');
 
-  const [couponCode, setCouponCode] = useState('');
+  const [couponCode, setCouponCode] = useState(preselectedCouponCode || '');
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponMessage, setCouponMessage] = useState('');
 
@@ -347,6 +376,24 @@ export function CheckoutPage({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!memberProfile) return;
+    setFullName((prev) => prev || memberProfile.full_name || '');
+    setPhone((prev) => prev || memberProfile.phone || '');
+    setAltPhone((prev) => prev || memberProfile.alt_phone || '');
+    setEmail((prev) => prev || memberProfile.email || '');
+    setFullAddress((prev) => prev || memberProfile.full_address || '');
+    setDistrict((prev) => (prev === 'Dhaka' && memberProfile.district ? memberProfile.district : prev || memberProfile.district || 'Dhaka'));
+    setArea((prev) => prev || memberProfile.area || '');
+    setPostalCode((prev) => prev || memberProfile.postal_code || '');
+  }, [memberProfile]);
+
+  useEffect(() => {
+    if (preselectedCouponCode) {
+      setCouponCode(preselectedCouponCode);
+    }
+  }, [preselectedCouponCode]);
 
   const subtotal = useMemo(
     () => items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0),
@@ -366,28 +413,47 @@ export function CheckoutPage({
   const codAdvanceAmount = requiresCodAdvance ? Math.round((grandTotal * codAdvancePercent) / 100) : 0;
   const codRemainingAmount = Math.max(0, grandTotal - codAdvanceAmount);
 
-  const handleApplyCoupon = async () => {
+  const activeMemberCoupons = useMemo(() => {
+    const now = Date.now();
+    return memberCoupons.filter((c) => {
+      const notExpired = !c.expires_at || new Date(c.expires_at).getTime() >= now;
+      const hasUses = Number(c.used_count || 0) < Number(c.max_uses || 1);
+      return c.is_active && notExpired && hasUses;
+    });
+  }, [memberCoupons]);
+
+  const applyCouponCode = async (rawCode: string) => {
+    const clean = rawCode.trim();
     setCouponMessage('');
-    if (!couponCode.trim()) return;
+    if (!clean) return;
     if (!health.configured) {
       setCouponMessage(lang === 'bn' ? 'এই মুহূর্তে কুপন যাচাই করা যাচ্ছে না।' : 'Coupon validation is temporarily unavailable.');
       return;
     }
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
       const res = await fetch('/api/coupons/validate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: couponCode, subtotal }),
+        headers,
+        body: JSON.stringify({ code: clean, subtotal }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Invalid coupon.');
+      setCouponCode(data.code || clean);
       setCouponDiscount(Number(data.discountAmount || 0));
-      setCouponMessage(`Applied ${data.code}: -${formatMoney(data.discountAmount, settings.currency, lang)}`);
+      setCouponMessage(
+        lang === 'bn'
+          ? `${data.code} প্রয়োগ হয়েছে: -${formatMoney(data.discountAmount, settings.currency, lang)}`
+          : `Applied ${data.code}: -${formatMoney(data.discountAmount, settings.currency, lang)}`
+      );
     } catch (err) {
       setCouponDiscount(0);
       setCouponMessage((err as Error).message);
     }
   };
+
+  const handleApplyCoupon = () => applyCouponCode(couponCode);
 
   const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -415,12 +481,80 @@ export function CheckoutPage({
     }
   };
 
+  const handleGateLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthErr('');
+    const sb = getBrowserSupabase();
+    if (!sb) {
+      setAuthErr('Member authentication is unavailable.');
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      const { error: signErr } = await sb.auth.signInWithPassword({
+        email: authEmail.trim(),
+        password: authPassword,
+      });
+      if (signErr) throw new Error(signErr.message);
+      setAuthPassword('');
+      if (onAuthChanged) await onAuthChanged();
+    } catch (err) {
+      setAuthErr((err as Error).message);
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleGateRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthErr('');
+    const sb = getBrowserSupabase();
+    if (!sb) {
+      setAuthErr('Member authentication is unavailable.');
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: authFullName.trim(),
+          phone: authPhone.trim(),
+          email: authEmail.trim(),
+          password: authPassword,
+          fullAddress: authAddress.trim(),
+          district: authDistrict.trim() || 'Dhaka',
+          area: authArea.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not create account.');
+
+      const { error: signErr } = await sb.auth.signInWithPassword({
+        email: authEmail.trim(),
+        password: authPassword,
+      });
+      if (signErr) throw new Error(signErr.message);
+      setAuthPassword('');
+      if (onAuthChanged) await onAuthChanged();
+    } catch (err) {
+      setAuthErr((err as Error).message);
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     if (!health.configured) {
       setError(t.cartCheckout.setupRequiredDesc);
+      return;
+    }
+    if (!memberUser || !accessToken) {
+      setError(t.account.checkoutAuthDesc);
       return;
     }
     if (!courierAck || !termsAccepted) {
@@ -435,9 +569,11 @@ export function CheckoutPage({
     setSubmitting(true);
     try {
       const firstCustom = items.find((i) => i.customDesign)?.customDesign || null;
+      const orderHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (accessToken) orderHeaders.Authorization = `Bearer ${accessToken}`;
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: orderHeaders,
         body: JSON.stringify({
           idempotencyKey,
           customer: {
@@ -537,6 +673,214 @@ export function CheckoutPage({
         </div>
       )}
 
+      {!memberUser ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          <div className="lg:col-span-7 bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-6">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#F7DDE5] flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4 text-[#C97891]" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#3C3035]">
+                  {t.account.checkoutAuthTitle}
+                </h2>
+                <p className="text-xs text-[#5E4F56] mt-1 leading-relaxed">
+                  {t.account.checkoutAuthDesc}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 p-1 bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setGateMode('register');
+                  setAuthErr('');
+                }}
+                className={`py-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  gateMode === 'register' ? 'bg-white text-[#3C3035] shadow-sm' : 'text-[#5E4F56] hover:text-[#3C3035]'
+                }`}
+              >
+                {t.account.registerTab}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGateMode('login');
+                  setAuthErr('');
+                }}
+                className={`py-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  gateMode === 'login' ? 'bg-white text-[#3C3035] shadow-sm' : 'text-[#5E4F56] hover:text-[#3C3035]'
+                }`}
+              >
+                {t.account.signInTab}
+              </button>
+            </div>
+
+            {gateMode === 'login' ? (
+              <form onSubmit={handleGateLogin} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.emailLabel}</label>
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.passwordLabel}</label>
+                  <input
+                    type="password"
+                    required
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                  />
+                </div>
+                {authErr && (
+                  <div className="p-3 rounded-xl bg-[#F7DDE5] border border-[#C97891] text-xs text-[#3C3035]">
+                    {authErr}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={authSubmitting || !health.configured}
+                  className="w-full py-3.5 rounded-full bg-[#3C3035] hover:bg-[#C97891] disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  {authSubmitting ? t.account.signingIn : t.account.signInBtn}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleGateRegister} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.fullNameLabel}</label>
+                    <input
+                      type="text"
+                      required
+                      value={authFullName}
+                      onChange={(e) => setAuthFullName(e.target.value)}
+                      className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.phoneLabel}</label>
+                    <input
+                      type="tel"
+                      required
+                      value={authPhone}
+                      onChange={(e) => setAuthPhone(e.target.value)}
+                      placeholder="+880 1XXX-XXXXXX"
+                      className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.emailLabel}</label>
+                    <input
+                      type="email"
+                      required
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="name@example.com"
+                      className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.passwordLabel}</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder={t.account.passwordHint}
+                      className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.addressLabel}</label>
+                  <input
+                    type="text"
+                    value={authAddress}
+                    onChange={(e) => setAuthAddress(e.target.value)}
+                    placeholder={t.cartCheckout.addressPlaceholder}
+                    className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.districtLabel}</label>
+                    <input
+                      type="text"
+                      value={authDistrict}
+                      onChange={(e) => setAuthDistrict(e.target.value)}
+                      className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.account.areaLabel}</label>
+                    <input
+                      type="text"
+                      value={authArea}
+                      onChange={(e) => setAuthArea(e.target.value)}
+                      className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                    />
+                  </div>
+                </div>
+                {authErr && (
+                  <div className="p-3 rounded-xl bg-[#F7DDE5] border border-[#C97891] text-xs text-[#3C3035]">
+                    {authErr}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={authSubmitting || !health.configured}
+                  className="w-full py-3.5 rounded-full bg-[#3C3035] hover:bg-[#C97891] disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  {authSubmitting ? t.account.registering : t.account.registerBtn}
+                </button>
+              </form>
+            )}
+          </div>
+
+          <aside className="lg:col-span-5 bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-5">
+            <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.cartCheckout.orderReview}</h2>
+            <div className="space-y-3 border-b border-[#F0DDE3] pb-4">
+              {items.map((item) => (
+                <div key={item.cartItemId} className="flex justify-between text-sm gap-3">
+                  <div>
+                    <p className="font-medium text-[#3C3035]">
+                      {item.productTitle} × {item.quantity}
+                    </p>
+                    <p className="text-xs text-[#5E4F56]">
+                      {item.sizeLabel} ({item.dimensions})
+                    </p>
+                  </div>
+                  <span className="font-semibold text-[#3C3035] tabular-nums shrink-0">
+                    {formatMoney(
+                      (item.unitPrice + (item.includeEmbroidery ? item.embroideryFee : 0)) * item.quantity,
+                      settings.currency,
+                      lang
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-[#5E4F56]">{t.cartCheckout.subtotal}</span>
+              <span className="font-semibold text-[#3C3035] tabular-nums">
+                {formatMoney(subtotal + embroideryTotal, settings.currency, lang)}
+              </span>
+            </div>
+          </aside>
+        </div>
+      ) : (
       <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         <div className="lg:col-span-7 space-y-8">
           <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-5">
@@ -832,23 +1176,59 @@ export function CheckoutPage({
             ))}
           </div>
 
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={couponCode}
-              onChange={(e) => setCouponCode(e.target.value)}
-              placeholder={t.cartCheckout.couponPlaceholder}
-              className="flex-1 px-3.5 py-2 text-xs bg-[#FFF8FA] border border-[#F0DDE3] rounded-full focus:outline-none focus:border-[#C97891]"
-            />
-            <button
-              type="button"
-              onClick={handleApplyCoupon}
-              className="px-4 py-2 rounded-full bg-[#F7DDE5] text-[#3C3035] text-xs font-semibold cursor-pointer"
-            >
-              {t.cartCheckout.apply}
-            </button>
+          <div className="space-y-2.5">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value)}
+                placeholder={t.cartCheckout.couponPlaceholder}
+                className="flex-1 px-3.5 py-2 text-xs bg-[#FFF8FA] border border-[#F0DDE3] rounded-full focus:outline-none focus:border-[#C97891]"
+              />
+              <button
+                type="button"
+                onClick={handleApplyCoupon}
+                className="px-4 py-2 rounded-full bg-[#F7DDE5] text-[#3C3035] text-xs font-semibold cursor-pointer"
+              >
+                {t.cartCheckout.apply}
+              </button>
+            </div>
+            {couponMessage && <p className="text-xs text-[#C97891]">{couponMessage}</p>}
+            {activeMemberCoupons.length > 0 && (
+              <div className="rounded-xl bg-[#FFF8FA] border border-[#F0DDE3] p-3 space-y-2">
+                <p className="text-[11px] font-semibold text-[#5E4F56] flex items-center gap-1.5">
+                  <Ticket className="w-3.5 h-3.5 text-[#C97891]" />
+                  {t.coupons.walletHeading}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeMemberCoupons.slice(0, 4).map((c) => {
+                    const valueText =
+                      c.discount_type === 'percentage'
+                        ? `${c.discount_value}%`
+                        : formatMoney(Number(c.discount_value), settings.currency, lang);
+                    const selected = couponCode.toUpperCase() === c.code.toUpperCase() && couponDiscount > 0;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setCouponCode(c.code);
+                          applyCouponCode(c.code);
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[#3C3035] text-white border-[#3C3035]'
+                            : 'bg-white text-[#3C3035] border-[#E8A6B7] hover:bg-[#F7DDE5]'
+                        }`}
+                      >
+                        {c.code} · −{valueText}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-          {couponMessage && <p className="text-xs text-[#C97891]">{couponMessage}</p>}
 
           <div className="space-y-2 text-sm pt-2 border-t border-[#F0DDE3]">
             <div className="flex justify-between">
@@ -937,6 +1317,7 @@ export function CheckoutPage({
           </button>
         </aside>
       </form>
+      )}
     </div>
   );
 }
@@ -944,10 +1325,12 @@ export function CheckoutPage({
 export function OrderConfirmationPage({
   confirmation,
   settings,
+  isMember,
   onNavigate,
 }: {
   confirmation: ConfirmedOrderPayload | null;
   settings: SiteSettings;
+  isMember?: boolean;
   onNavigate: (route: PageRoute) => void;
 }) {
   const { lang, t, translateStatus } = useLanguage();
@@ -1042,11 +1425,11 @@ export function OrderConfirmationPage({
         <div className="flex flex-wrap gap-3 pt-2">
           <button
             type="button"
-            onClick={() => onNavigate('track-order')}
+            onClick={() => onNavigate(isMember ? 'order-history' : 'track-order')}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#3C3035] text-white text-xs font-semibold cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>{t.cartCheckout.trackAndCourierCta}</span>
+            <span>{isMember ? t.nav.orderHistory : t.cartCheckout.trackAndCourierCta}</span>
           </button>
           <button
             type="button"

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ShoppingBag,
   Menu,
@@ -8,6 +8,11 @@ import {
   Send,
   Check,
   Globe,
+  User,
+  ChevronDown,
+  PackageCheck,
+  Ticket,
+  LogOut,
 } from 'lucide-react';
 import type { HealthStatus, PageRoute, SiteSettings } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -20,6 +25,8 @@ interface LayoutProps {
   onOpenCartDrawer: () => void;
   settings: SiteSettings;
   health: HealthStatus;
+  memberUser?: { email: string; fullName?: string } | null;
+  onMemberSignOut?: () => void;
 }
 
 export function Layout({
@@ -30,23 +37,47 @@ export function Layout({
   onOpenCartDrawer,
   settings,
   health,
+  memberUser,
+  onMemberSignOut,
 }: LayoutProps) {
   const { lang, setLang, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [aboutMenuOpen, setAboutMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const aboutMenuRef = useRef<HTMLDivElement | null>(null);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterState, setNewsletterState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [newsletterMessage, setNewsletterMessage] = useState('');
 
-  const primaryNav: Array<{ label: string; route: PageRoute }> = [
-    { label: t.nav.shop, route: 'shop' },
-    { label: t.nav.custom, route: 'custom' },
+  useEffect(() => {
+    const onOutsideClick = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+      if (aboutMenuRef.current && !aboutMenuRef.current.contains(e.target as Node)) {
+        setAboutMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, []);
+
+  const aboutSubRoutes: Array<{ label: string; route: PageRoute }> = [
+    { label: t.nav.about, route: 'about' },
     { label: t.nav.howItWorks, route: 'how-it-works' },
+    { label: t.nav.fabricGuide, route: 'fabric-guide' },
     { label: t.nav.gallery, route: 'gallery' },
-    { label: t.nav.trackOrder, route: 'track-order' },
+    { label: t.nav.faq, route: 'faq' },
+    { label: t.nav.contact, route: 'contact' },
   ];
+
+  const isAboutGroupActive = aboutSubRoutes.some((item) => item.route === currentRoute);
 
   const handleNavClick = (route: PageRoute) => {
     setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    setAboutMenuOpen(false);
     onNavigate(route);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -84,6 +115,8 @@ export function Layout({
 
   const brandDisplay = lang === 'bn' ? t.brandName : settings.brand_name || t.brandName;
   const taglineDisplay = lang === 'bn' ? t.tagline : settings.tagline || t.tagline;
+  const memberFirstName = memberUser?.fullName?.trim().split(' ')[0] || memberUser?.email?.split('@')[0] || '';
+  const isAccountRoute = currentRoute === 'account' || currentRoute === 'order-history';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFF8FA] text-[#3C3035]">
@@ -99,7 +132,67 @@ export function Layout({
           </button>
 
           <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#5E4F56]">
-            {primaryNav.map((item) => {
+            {[
+              { label: t.nav.shop, route: 'shop' as PageRoute },
+              { label: t.nav.customShort, route: 'custom' as PageRoute },
+            ].map((item) => {
+              const active = currentRoute === item.route;
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleNavClick(item.route)}
+                  className={`relative py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active ? 'text-[#3C3035] font-semibold' : 'hover:text-[#3C3035]'
+                  }`}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#C97891] rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+
+            <div ref={aboutMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAboutMenuOpen((prev) => !prev)}
+                className={`relative py-1 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isAboutGroupActive ? 'text-[#3C3035] font-semibold' : 'hover:text-[#3C3035]'
+                }`}
+              >
+                <span>{t.nav.about}</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                {isAboutGroupActive && (
+                  <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#C97891] rounded-full" />
+                )}
+              </button>
+
+              {aboutMenuOpen && (
+                <div className="absolute left-0 mt-2 w-52 bg-white border border-[#F0DDE3] rounded-2xl shadow-xl p-2 space-y-1 z-50">
+                  {aboutSubRoutes.map((sub) => (
+                    <button
+                      key={sub.route}
+                      type="button"
+                      onClick={() => handleNavClick(sub.route)}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                        currentRoute === sub.route
+                          ? 'bg-[#FFF8FA] text-[#C97891] font-semibold'
+                          : 'text-[#3C3035] hover:bg-[#FFF8FA]'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {[
+              { label: t.nav.trackOrder, route: 'track-order' as PageRoute },
+              { label: t.nav.getCoupon, route: 'coupons' as PageRoute },
+            ].map((item) => {
               const active = currentRoute === item.route;
               return (
                 <button
@@ -119,7 +212,75 @@ export function Layout({
             })}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div ref={accountMenuRef} className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isAccountRoute
+                    ? 'bg-[#FFF8FA] border-[#C97891] text-[#3C3035] font-semibold'
+                    : 'bg-white border-[#F0DDE3] text-[#5E4F56] hover:text-[#3C3035] hover:border-[#E8A6B7]'
+                }`}
+              >
+                <User className="w-4 h-4 text-[#C97891]" />
+                <span className="max-w-[110px] truncate">
+                  {memberUser ? memberFirstName : t.nav.signIn}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              </button>
+
+              {accountMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-white border border-[#F0DDE3] rounded-2xl shadow-xl p-2 space-y-1 z-50">
+                  {memberUser && (
+                    <div className="px-3 py-2 border-b border-[#F0DDE3] mb-1">
+                      <p className="text-xs font-semibold text-[#3C3035] truncate">
+                        {memberUser.fullName || memberFirstName}
+                      </p>
+                      <p className="text-[11px] text-[#5E4F56] truncate">{memberUser.email}</p>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('order-history')}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#3C3035] hover:bg-[#FFF8FA] cursor-pointer"
+                  >
+                    <PackageCheck className="w-4 h-4 text-[#C97891]" />
+                    <span>{t.nav.orderHistory}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('account')}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#3C3035] hover:bg-[#FFF8FA] cursor-pointer"
+                  >
+                    <User className="w-4 h-4 text-[#C97891]" />
+                    <span>{memberUser ? t.nav.profile : `${t.nav.signIn} / ${t.account.registerTab}`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('coupons')}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#3C3035] hover:bg-[#FFF8FA] cursor-pointer"
+                  >
+                    <Ticket className="w-4 h-4 text-[#C97891]" />
+                    <span>{t.nav.getCoupon}</span>
+                  </button>
+                  {memberUser && onMemberSignOut && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onMemberSignOut();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#5E4F56] hover:text-[#C97891] hover:bg-[#FFF8FA] border-t border-[#F0DDE3] mt-1 pt-2.5 cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>{t.nav.signOut}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={onOpenCartDrawer}
@@ -141,10 +302,10 @@ export function Layout({
           </div>
         </div>
 
-        {/* Mobile Navigation Drawer */}
+        {/* Clean Streamlined Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#F0DDE3] bg-white px-6 py-5 space-y-2">
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#F0DDE3]">
+          <div className="lg:hidden border-t border-[#F0DDE3] bg-white px-6 py-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F0DDE3]">
               <span className="text-xs font-semibold text-[#5E4F56] flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-[#C97891]" />
                 Language / ভাষা
@@ -171,32 +332,52 @@ export function Layout({
               </div>
             </div>
 
-            {[
-              { label: t.nav.home, route: 'home' as PageRoute },
-              { label: t.nav.shop, route: 'shop' as PageRoute },
-              { label: t.nav.custom, route: 'custom' as PageRoute },
-              { label: t.nav.howItWorks, route: 'how-it-works' as PageRoute },
-              { label: t.nav.fabricGuide, route: 'fabric-guide' as PageRoute },
-              { label: t.nav.gallery, route: 'gallery' as PageRoute },
-              { label: t.nav.trackOrder, route: 'track-order' as PageRoute },
-              { label: t.nav.about, route: 'about' as PageRoute },
-              { label: t.nav.faq, route: 'faq' as PageRoute },
-              { label: t.nav.contact, route: 'contact' as PageRoute },
-              { label: t.nav.cart, route: 'cart' as PageRoute },
-            ].map((item) => (
-              <button
-                key={item.route}
-                type="button"
-                onClick={() => handleNavClick(item.route)}
-                className={`block w-full text-left py-2.5 px-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  currentRoute === item.route
-                    ? 'bg-[#FFF8FA] text-[#C97891] font-semibold'
-                    : 'text-[#3C3035] hover:bg-[#FFF8FA]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            <div className="space-y-1">
+              {[
+                { label: t.nav.shop, route: 'shop' as PageRoute },
+                { label: t.nav.custom, route: 'custom' as PageRoute },
+                { label: t.nav.trackOrder, route: 'track-order' as PageRoute },
+                { label: t.nav.getCoupon, route: 'coupons' as PageRoute },
+                { label: t.nav.orderHistory, route: 'order-history' as PageRoute },
+                {
+                  label: memberUser ? `${t.nav.profile} (${memberFirstName})` : `${t.nav.signIn} / ${t.account.registerTab}`,
+                  route: 'account' as PageRoute,
+                },
+              ].map((item) => (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleNavClick(item.route)}
+                  className={`block w-full text-left py-2.5 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                    currentRoute === item.route
+                      ? 'bg-[#FFF8FA] text-[#C97891] font-semibold'
+                      : 'text-[#3C3035] hover:bg-[#FFF8FA]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-[#F0DDE3] grid grid-cols-2 gap-2 text-xs text-[#5E4F56]">
+              {[
+                { label: t.nav.about, route: 'about' as PageRoute },
+                { label: t.nav.howItWorks, route: 'how-it-works' as PageRoute },
+                { label: t.nav.fabricGuide, route: 'fabric-guide' as PageRoute },
+                { label: t.nav.gallery, route: 'gallery' as PageRoute },
+                { label: t.nav.faq, route: 'faq' as PageRoute },
+                { label: t.nav.contact, route: 'contact' as PageRoute },
+              ].map((sub) => (
+                <button
+                  key={sub.route}
+                  type="button"
+                  onClick={() => handleNavClick(sub.route)}
+                  className="text-left py-1.5 px-2 hover:text-[#3C3035] cursor-pointer"
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </header>

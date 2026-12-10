@@ -13,6 +13,9 @@ export type PageRoute =
   | 'checkout'
   | 'confirmation'
   | 'track-order'
+  | 'account'
+  | 'order-history'
+  | 'coupons'
   | 'privacy'
   | 'terms'
   | 'admin'
@@ -244,3 +247,84 @@ export interface HealthStatus {
   hasPublicClient: boolean;
   missingKeys: string[];
 }
+
+export interface UserProfile {
+  auth_user_id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  alt_phone?: string;
+  full_address: string;
+  district: string;
+  area: string;
+  postal_code?: string;
+}
+
+export interface UserOrderRecord extends TrackedOrder {
+  id: string;
+  subtotal: number;
+  customization_fee: number;
+  delivery_charge: number;
+  discount_amount: number;
+  customer_phone: string;
+  customer_name: string;
+  full_address: string;
+  area: string;
+  custom_design?: {
+    baby_name?: string | null;
+    preferred_color?: string | null;
+    design_preference?: string | null;
+    clothes_count: number;
+  } | null;
+  payments: Array<{
+    payment_method: string;
+    sender_number?: string | null;
+    transaction_id?: string | null;
+    amount: number;
+    status: string;
+    admin_notes?: string | null;
+    created_at: string;
+  }>;
+  production?: {
+    stage: string;
+    assigned_artisan?: string | null;
+    quality_check_passed: boolean;
+  } | null;
+}
+
+export type RewardCadence = 'daily' | 'weekly' | 'monthly';
+
+export interface RewardTaskItem {
+  task_key: string;
+  cadence: RewardCadence;
+  title_en: string;
+  title_bn: string;
+  description_en: string;
+  description_bn: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  min_order_amount: number;
+  valid_days: number;
+  requirement: 'instant' | 'explore' | 'custom_plan' | 'profile_complete' | 'monthly_order';
+  period_key: string;
+  eligible: boolean;
+  claimed: boolean;
+  claimed_code?: string | null;
+  claimed_at?: string | null;
+}
+
+export interface UserCouponItem {
+  id: string;
+  code: string;
+  description?: string | null;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  min_order_amount: number;
+  source_cadence?: RewardCadence | null;
+  max_uses?: number | null;
+  used_count: number;
+  is_active: boolean;
+  expires_at?: string | null;
+  created_at: string;
+}
+

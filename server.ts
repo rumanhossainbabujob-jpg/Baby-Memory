@@ -79,6 +79,169 @@ function normalizePhone(phone: string): string {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);
 }
 
+function isMissingSchemaError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return (
+    err.code === '42P01' ||
+    err.code === '42703' ||
+    Boolean(err.message && (err.message.includes('does not exist') || err.message.includes('schema cache')))
+  );
+}
+
+function getDhakaPeriodKeys() {
+  const dhakaNow = new Date(Date.now() + 6 * 60 * 60 * 1000);
+  const y = dhakaNow.getUTCFullYear();
+  const mIdx = dhakaNow.getUTCMonth();
+  const d = dhakaNow.getUTCDate();
+  const daily = `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const monthly = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+  const monthStartUtcIso = new Date(Date.UTC(y, mIdx, 1) - 6 * 60 * 60 * 1000).toISOString();
+
+  const target = new Date(Date.UTC(y, mIdx, d));
+  const dayNum = target.getUTCDay() || 7;
+  target.setUTCDate(target.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((target.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  const weekly = `${target.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+
+  return { daily, weekly, monthly, monthStartUtcIso };
+}
+
+function generatePersonalCouponCode(cadence: 'daily' | 'weekly' | 'monthly'): string {
+  const prefix = cadence === 'daily' ? 'BM-D' : cadence === 'weekly' ? 'BM-W' : 'BM-M';
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const bytes = crypto.randomBytes(6);
+  let suffix = '';
+  for (let i = 0; i < 6; i++) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `${prefix}${suffix}`;
+}
+
+const REWARD_TASK_DEFINITIONS = [
+  {
+    task_key: 'daily_checkin',
+    cadence: 'daily' as const,
+    title_en: 'Daily Studio Check-In',
+    title_bn: 'দৈনিক স্টুডিও চেক-ইন',
+    description_en: 'Visit Baby Memory today and claim a fresh 5% discount coupon (valid 3 days).',
+    description_bn: 'আজকে ভিজিট করে ৫% ডিসকাউন্ট কুপন সংগ্রহ করুন (মেয়াদ ৩ দিন)।',
+    discount_type: 'percentage' as const,
+    discount_value: 5,
+    min_order_amount: 2000,
+    valid_days: 3,
+    requirement: 'instant' as const,
+  },
+  {
+    task_key: 'daily_explore',
+    cadence: 'daily' as const,
+    title_en: 'Daily Keepsake Explorer',
+    title_bn: 'দৈনিক কালেকশন এক্সপ্লোরার',
+    description_en: 'Browse our Shop or Custom Blanket Builder today to unlock a fixed discount coupon.',
+    description_bn: 'কালেকশন বা কাস্টম কম্বল পেজ ঘুরে দেখেই আনলক করুন নির্দিষ্ট টাকা ছাড়ের কুপন।',
+    discount_type: 'fixed' as const,
+    discount_value: 150,
+    min_order_amount: 2500,
+    valid_days: 3,
+    requirement: 'explore' as const,
+  },
+  {
+    task_key: 'weekly_club',
+    cadence: 'weekly' as const,
+    title_en: 'Weekly Parent Club Reward',
+    title_bn: 'সাপ্তাহিক প্যারেন্ট ক্লাব গিফট',
+    description_en: 'Claim a 10% keepsake coupon once every week for any heirloom blanket order.',
+    description_bn: 'প্রতি সপ্তাহে একবার সংগ্রহ করুন ১০% ছাড়ের বিশেষ মেমরি কম্বল কুপন।',
+    discount_type: 'percentage' as const,
+    discount_value: 10,
+    min_order_amount: 3500,
+    valid_days: 10,
+    requirement: 'instant' as const,
+  },
+  {
+    task_key: 'weekly_custom_plan',
+    cadence: 'weekly' as const,
+    title_en: 'Weekly Custom Blanket Planner',
+    title_bn: 'সাপ্তাহিক কাস্টম ডিজাইন টাস্ক',
+    description_en: 'Explore the Custom Blanket Builder this week to unlock a BDT 350 voucher.',
+    description_bn: 'এই সপ্তাহে কাস্টম কম্বল বিল্ডার ব্যবহার করলেই পাবেন ৩৫০ টাকা ছাড়ের ভাউচার।',
+    discount_type: 'fixed' as const,
+    discount_value: 350,
+    min_order_amount: 3500,
+    valid_days: 10,
+    requirement: 'custom_plan' as const,
+  },
+  {
+    task_key: 'monthly_profile_pass',
+    cadence: 'monthly' as const,
+    title_en: 'Monthly Heirloom Pass',
+    title_bn: 'মাসিক হেয়ারলুম পাস',
+    description_en: 'Keep your delivery profile complete (name, phone & address) to claim 15% OFF each month.',
+    description_bn: 'আপনার প্রোফাইল ও ডেলিভারি ঠিকানা সম্পূর্ণ রাখলেই প্রতি মাসে পাবেন ১৫% ছাড়ের কুপন।',
+    discount_type: 'percentage' as const,
+    discount_value: 15,
+    min_order_amount: 4500,
+    valid_days: 30,
+    requirement: 'profile_complete' as const,
+  },
+  {
+    task_key: 'monthly_order_milestone',
+    cadence: 'monthly' as const,
+    title_en: 'Monthly Order Milestone',
+    title_bn: 'মাসিক অর্ডার মাইলস্টোন',
+    description_en: 'Place at least 1 order this month while signed in to unlock a BDT 600 thank-you coupon.',
+    description_bn: 'এই মাসে লগইন অবস্থায় অন্তত ১টি অর্ডার করলেই আনলক হবে ৬০০ টাকার বিশেষ কুপন।',
+    discount_type: 'fixed' as const,
+    discount_value: 600,
+    min_order_amount: 5000,
+    valid_days: 30,
+    requirement: 'monthly_order' as const,
+  },
+];
+
+interface UserRequest extends Request {
+  authUser?: {
+    id: string;
+    email: string;
+    fullName?: string;
+  };
+}
+
+async function extractAuthUser(req: Request): Promise<{ id: string; email: string; fullName?: string } | null> {
+  if (!isSupabaseReady()) return null;
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+  try {
+    const sb = getServiceSupabase();
+    const { data, error } = await sb.auth.getUser(token);
+    if (error || !data?.user) return null;
+    return {
+      id: data.user.id,
+      email: data.user.email || '',
+      fullName: (data.user.user_metadata?.full_name as string | undefined) || '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function requireUser(req: UserRequest, res: Response, next: NextFunction) {
+  if (!isSupabaseReady()) {
+    return res.status(503).json({
+      code: 'SUPABASE_NOT_CONFIGURED',
+      error: 'Member services are temporarily unavailable.',
+    });
+  }
+  const authUser = await extractAuthUser(req);
+  if (!authUser) {
+    return res.status(401).json({ error: 'Please sign in to your Baby Memory account to continue.' });
+  }
+  req.authUser = authUser;
+  return next();
+}
+
 interface AdminRequest extends Request {
   adminRecord?: {
     id: string;
@@ -157,6 +320,8 @@ async function startServer() {
       { key: 'rls', label: '002_rls_policies.sql', rel: path.join('migrations', '002_rls_policies.sql') },
       { key: 'storage', label: '003_storage.sql', rel: path.join('migrations', '003_storage.sql') },
       { key: 'functions', label: '004_functions.sql', rel: path.join('migrations', '004_functions.sql') },
+      { key: 'email', label: '005_email_settings.sql', rel: path.join('migrations', '005_email_settings.sql') },
+      { key: 'rewards', label: '006_user_accounts_and_rewards.sql', rel: path.join('migrations', '006_user_accounts_and_rewards.sql') },
       { key: 'seed', label: 'seed.sql', rel: 'seed.sql' },
     ];
 
@@ -208,7 +373,7 @@ async function startServer() {
     }
   });
 
-  // Validate coupon preview
+  // Validate coupon preview (supports both public promo coupons and personal task reward coupons)
   app.post('/api/coupons/validate', async (req, res) => {
     if (!isSupabaseReady()) {
       return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Coupon validation is temporarily unavailable.' });
@@ -229,8 +394,19 @@ async function startServer() {
       if (!coupon) {
         return res.status(404).json({ error: 'Invalid or inactive coupon code.' });
       }
+      if (coupon.owner_auth_user_id) {
+        const authUser = await extractAuthUser(req);
+        if (!authUser || authUser.id !== coupon.owner_auth_user_id) {
+          return res.status(403).json({
+            error: 'This reward coupon belongs to a member account. Please sign in with the matching account.',
+          });
+        }
+      }
       if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
         return res.status(400).json({ error: 'This coupon has expired.' });
+      }
+      if (coupon.max_uses != null && Number(coupon.used_count || 0) >= Number(coupon.max_uses)) {
+        return res.status(400).json({ error: 'This coupon has already been redeemed.' });
       }
       if (subtotal < Number(coupon.min_order_amount)) {
         return res.status(400).json({ error: `Minimum order amount of ${coupon.min_order_amount} required.` });
@@ -324,6 +500,14 @@ async function startServer() {
     }
 
     try {
+      const authUser = await extractAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({
+          code: 'AUTH_REQUIRED',
+          error: 'Please sign in or register a member account before placing an order.',
+        });
+      }
+
       const {
         customer,
         items,
@@ -421,6 +605,8 @@ async function startServer() {
 
       let discountAmount = 0;
       let couponId: string | null = null;
+      let usedCouponMaxUses: number | null = null;
+      let usedCouponPrevCount = 0;
 
       if (couponCode) {
         const { data: coupon } = await sb
@@ -430,8 +616,23 @@ async function startServer() {
           .eq('is_active', true)
           .maybeSingle();
 
-        if (coupon && subtotal >= Number(coupon.min_order_amount)) {
+        if (!coupon) {
+          return res.status(400).json({ error: 'Invalid or inactive coupon code.' });
+        }
+        if (coupon.owner_auth_user_id && (!authUser || authUser.id !== coupon.owner_auth_user_id)) {
+          return res.status(403).json({ error: 'This reward coupon belongs to another account.' });
+        }
+        if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
+          return res.status(400).json({ error: 'This coupon has expired.' });
+        }
+        if (coupon.max_uses != null && Number(coupon.used_count || 0) >= Number(coupon.max_uses)) {
+          return res.status(400).json({ error: 'This coupon has already been used.' });
+        }
+
+        if (subtotal >= Number(coupon.min_order_amount)) {
           couponId = coupon.id;
+          usedCouponMaxUses = coupon.max_uses != null ? Number(coupon.max_uses) : null;
+          usedCouponPrevCount = Number(coupon.used_count || 0);
           discountAmount =
             coupon.discount_type === 'percentage'
               ? Math.round((subtotal * Number(coupon.discount_value)) / 100)
@@ -513,6 +714,27 @@ async function startServer() {
 
       const rpcResult = (data || {}) as { order_id?: string; order_code?: string; duplicate?: boolean };
       let emailSent = false;
+
+      if (!rpcResult.duplicate && rpcResult.order_id && authUser) {
+        try {
+          await sb.from('orders').update({ auth_user_id: authUser.id }).eq('id', rpcResult.order_id);
+        } catch {
+          // Optional migration column auth_user_id may not exist yet
+        }
+      }
+
+      if (!rpcResult.duplicate && couponId) {
+        try {
+          const nextUsed = usedCouponPrevCount + 1;
+          const couponPatch: Record<string, unknown> = { used_count: nextUsed };
+          if (usedCouponMaxUses != null && nextUsed >= usedCouponMaxUses) {
+            couponPatch.is_active = false;
+          }
+          await sb.from('coupons').update(couponPatch).eq('id', couponId);
+        } catch {
+          // Non-fatal if migration columns not applied yet
+        }
+      }
 
       if (!rpcResult.duplicate && rpcResult.order_id && requiresCodAdvance) {
         const currencyCode = settings?.currency || 'BDT';
@@ -798,6 +1020,535 @@ async function startServer() {
       const sb = getServiceSupabase();
       await sb.from('newsletter_subscribers').upsert({ email }, { onConflict: 'email' });
       return res.json({ ok: true });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // =========================================================================
+  // MEMBER ACCOUNT, PROFILE, ORDER HISTORY & REWARD COUPON TASKS
+  // =========================================================================
+
+  // Member Registration (creates Supabase Auth user + user_profiles row)
+  app.post('/api/auth/register', async (req, res) => {
+    if (!isSupabaseReady()) {
+      return res.status(503).json({
+        code: 'SUPABASE_NOT_CONFIGURED',
+        error: 'Registration is temporarily unavailable.',
+      });
+    }
+    try {
+      const fullName = String(req.body?.fullName || '').trim();
+      const phone = String(req.body?.phone || '').trim();
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const password = String(req.body?.password || '');
+      const fullAddress = String(req.body?.fullAddress || '').trim();
+      const district = String(req.body?.district || 'Dhaka').trim() || 'Dhaka';
+      const area = String(req.body?.area || '').trim();
+      const postalCode = String(req.body?.postalCode || '').trim();
+
+      if (!fullName || !phone || !email || !password) {
+        return res.status(400).json({ error: 'Full name, phone, email, and password are required.' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      }
+
+      const sb = getServiceSupabase();
+      const { data: created, error: createErr } = await sb.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName, phone },
+      });
+
+      if (createErr || !created?.user) {
+        const msg = createErr?.message || 'Could not create account.';
+        const status = msg.toLowerCase().includes('already') ? 409 : 400;
+        return res.status(status).json({ error: msg });
+      }
+
+      let needsMigration = false;
+      const { error: profErr } = await sb.from('user_profiles').upsert(
+        {
+          auth_user_id: created.user.id,
+          email,
+          full_name: fullName,
+          phone,
+          full_address: fullAddress,
+          district,
+          area,
+          postal_code: postalCode || null,
+        },
+        { onConflict: 'auth_user_id' }
+      );
+      if (profErr && isMissingSchemaError(profErr)) {
+        needsMigration = true;
+      }
+
+      return res.json({ ok: true, needsMigration });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // Get & Update Member Profile
+  app.get('/api/account/profile', requireUser, async (req: UserRequest, res) => {
+    try {
+      const sb = getServiceSupabase();
+      const { data, error } = await sb
+        .from('user_profiles')
+        .select('*')
+        .eq('auth_user_id', req.authUser!.id)
+        .maybeSingle();
+
+      if (error && isMissingSchemaError(error)) {
+        return res.json({
+          needsMigration: true,
+          profile: {
+            auth_user_id: req.authUser!.id,
+            email: req.authUser!.email,
+            full_name: req.authUser!.fullName || '',
+            phone: '',
+            alt_phone: '',
+            full_address: '',
+            district: 'Dhaka',
+            area: '',
+            postal_code: '',
+          },
+        });
+      }
+
+      return res.json({
+        needsMigration: false,
+        profile: data || {
+          auth_user_id: req.authUser!.id,
+          email: req.authUser!.email,
+          full_name: req.authUser!.fullName || '',
+          phone: '',
+          alt_phone: '',
+          full_address: '',
+          district: 'Dhaka',
+          area: '',
+          postal_code: '',
+        },
+      });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.put('/api/account/profile', requireUser, async (req: UserRequest, res) => {
+    try {
+      const fullName = String(req.body?.full_name || '').trim();
+      const phone = String(req.body?.phone || '').trim();
+      const altPhone = String(req.body?.alt_phone || '').trim();
+      const fullAddress = String(req.body?.full_address || '').trim();
+      const district = String(req.body?.district || 'Dhaka').trim() || 'Dhaka';
+      const area = String(req.body?.area || '').trim();
+      const postalCode = String(req.body?.postal_code || '').trim();
+
+      if (!fullName || !phone) {
+        return res.status(400).json({ error: 'Full name and mobile number are required.' });
+      }
+
+      const sb = getServiceSupabase();
+      const { data, error } = await sb
+        .from('user_profiles')
+        .upsert(
+          {
+            auth_user_id: req.authUser!.id,
+            email: req.authUser!.email,
+            full_name: fullName,
+            phone,
+            alt_phone: altPhone || null,
+            full_address: fullAddress,
+            district,
+            area,
+            postal_code: postalCode || null,
+          },
+          { onConflict: 'auth_user_id' }
+        )
+        .select('*')
+        .single();
+
+      if (error) {
+        if (isMissingSchemaError(error)) {
+          return res.status(400).json({
+            error: 'Please run supabase/migrations/006_user_accounts_and_rewards.sql in Supabase SQL Editor first.',
+          });
+        }
+        return res.status(400).json({ error: error.message });
+      }
+
+      return res.json({ ok: true, profile: data });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // Member Order History with Live Tracking details
+  app.get('/api/account/orders', requireUser, async (req: UserRequest, res) => {
+    try {
+      const sb = getServiceSupabase();
+      const { data: orders, error } = await sb
+        .from('orders')
+        .select(`
+          id, order_code, status, payment_status, subtotal, customization_fee, delivery_charge, discount_amount, total_amount, currency, created_at,
+          customers(full_name, phone, district, area, full_address),
+          order_items(product_title, size_label, dimensions, quantity),
+          custom_designs(baby_name, preferred_color, design_preference, clothes_count),
+          fabric_submissions(status, courier_company, tracking_number, dispatched_at, received_at),
+          courier_records(direction, courier_company, tracking_number, delivery_status, dispatch_date),
+          payments(payment_method, sender_number, transaction_id, amount, status, admin_notes, created_at),
+          production(stage, assigned_artisan, quality_check_passed),
+          order_status_history(status, note, created_at)
+        `)
+        .eq('auth_user_id', req.authUser!.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        if (isMissingSchemaError(error)) {
+          return res.json({ needsMigration: true, orders: [] });
+        }
+        return res.status(400).json({ error: error.message });
+      }
+
+      const formatted = (orders || []).map((o) => {
+        const cust = (Array.isArray(o.customers) ? o.customers[0] : o.customers) as
+          | { full_name?: string; phone?: string; district?: string; area?: string; full_address?: string }
+          | null;
+        const design = Array.isArray(o.custom_designs) ? o.custom_designs[0] || null : o.custom_designs || null;
+        const fab = Array.isArray(o.fabric_submissions)
+          ? o.fabric_submissions[0] || null
+          : o.fabric_submissions || null;
+        const prod = Array.isArray(o.production) ? o.production[0] || null : o.production || null;
+        const sortedTimeline = [...(o.order_status_history || [])].sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+
+        return {
+          id: o.id,
+          order_code: o.order_code,
+          status: o.status,
+          payment_status: o.payment_status,
+          subtotal: Number(o.subtotal || 0),
+          customization_fee: Number(o.customization_fee || 0),
+          delivery_charge: Number(o.delivery_charge || 0),
+          discount_amount: Number(o.discount_amount || 0),
+          total_amount: Number(o.total_amount || 0),
+          currency: o.currency || 'BDT',
+          created_at: o.created_at,
+          customer_first_name: (cust?.full_name || '').split(' ')[0] || 'Customer',
+          customer_name: cust?.full_name || '',
+          customer_phone: cust?.phone || '',
+          district: cust?.district || '',
+          area: cust?.area || '',
+          full_address: cust?.full_address || '',
+          items: o.order_items || [],
+          custom_design: design,
+          fabric_submission: fab,
+          courier_records: o.courier_records || [],
+          payments: o.payments || [],
+          production: prod,
+          timeline: sortedTimeline,
+        };
+      });
+
+      return res.json({ needsMigration: false, orders: formatted });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // Link a guest order to the signed-in member account (requires Order ID + matching phone)
+  app.post('/api/account/link-order', requireUser, async (req: UserRequest, res) => {
+    try {
+      const orderCode = String(req.body?.orderCode || '').trim().toUpperCase();
+      const phone = String(req.body?.phone || '').trim();
+      if (!orderCode || !phone) {
+        return res.status(400).json({ error: 'Both Order ID and phone number are required.' });
+      }
+
+      const sb = getServiceSupabase();
+      const { data: order, error } = await sb
+        .from('orders')
+        .select('id, auth_user_id, customers(phone)')
+        .eq('order_code', orderCode)
+        .maybeSingle();
+
+      if (error && isMissingSchemaError(error)) {
+        return res.status(400).json({
+          error: 'Please run supabase/migrations/006_user_accounts_and_rewards.sql first.',
+        });
+      }
+      if (!order) {
+        return res.status(404).json({ error: 'No order found with that Order ID.' });
+      }
+
+      const custPhone = (order.customers as unknown as { phone: string })?.phone || '';
+      if (normalizePhone(custPhone) !== normalizePhone(phone)) {
+        return res.status(403).json({ error: 'Phone number does not match this Order ID.' });
+      }
+      if (order.auth_user_id && order.auth_user_id !== req.authUser!.id) {
+        return res.status(403).json({ error: 'This order is already linked to another member account.' });
+      }
+
+      const { error: updErr } = await sb
+        .from('orders')
+        .update({ auth_user_id: req.authUser!.id })
+        .eq('id', order.id);
+
+      if (updErr) return res.status(400).json({ error: updErr.message });
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // Daily, Weekly & Monthly Reward Coupon Tasks + User Coupon Wallet
+  app.get('/api/rewards/tasks', async (req, res) => {
+    const periods = getDhakaPeriodKeys();
+    const authUser = await extractAuthUser(req);
+
+    if (!isSupabaseReady()) {
+      return res.json({
+        authenticated: false,
+        needsMigration: false,
+        currency: 'BDT',
+        periodKeys: periods,
+        profileComplete: false,
+        monthlyOrderCount: 0,
+        tasks: REWARD_TASK_DEFINITIONS.map((task) => ({
+          ...task,
+          period_key: periods[task.cadence],
+          eligible: task.requirement === 'instant' || task.requirement === 'explore' || task.requirement === 'custom_plan',
+          claimed: false,
+          claimed_code: null,
+          claimed_at: null,
+        })),
+        wallet: [],
+      });
+    }
+
+    try {
+      const sb = getServiceSupabase();
+      const { data: site } = await sb
+        .from('site_settings')
+        .select('currency')
+        .eq('setting_key', 'default')
+        .maybeSingle();
+      const currency = site?.currency || 'BDT';
+
+      if (!authUser) {
+        return res.json({
+          authenticated: false,
+          needsMigration: false,
+          currency,
+          periodKeys: periods,
+          profileComplete: false,
+          monthlyOrderCount: 0,
+          tasks: REWARD_TASK_DEFINITIONS.map((task) => ({
+            ...task,
+            period_key: periods[task.cadence],
+            eligible: task.requirement === 'instant',
+            claimed: false,
+            claimed_code: null,
+            claimed_at: null,
+          })),
+          wallet: [],
+        });
+      }
+
+      let needsMigration = false;
+      const [claimsRes, profileRes, walletRes, monthlyOrdersRes] = await Promise.all([
+        sb
+          .from('user_task_claims')
+          .select('*')
+          .eq('auth_user_id', authUser.id)
+          .in('period_key', [periods.daily, periods.weekly, periods.monthly]),
+        sb.from('user_profiles').select('*').eq('auth_user_id', authUser.id).maybeSingle(),
+        sb
+          .from('coupons')
+          .select('*')
+          .eq('owner_auth_user_id', authUser.id)
+          .order('created_at', { ascending: false }),
+        sb
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('auth_user_id', authUser.id)
+          .gte('created_at', periods.monthStartUtcIso),
+      ]);
+
+      if (
+        isMissingSchemaError(claimsRes.error) ||
+        isMissingSchemaError(profileRes.error) ||
+        isMissingSchemaError(walletRes.error)
+      ) {
+        needsMigration = true;
+      }
+
+      const claims = claimsRes.data || [];
+      const prof = profileRes.data;
+      const profileComplete = Boolean(
+        prof?.full_name?.trim() &&
+          prof?.phone?.trim() &&
+          prof?.full_address?.trim() &&
+          prof?.district?.trim() &&
+          prof?.area?.trim()
+      );
+      const monthlyOrderCount = monthlyOrdersRes.error ? 0 : Number(monthlyOrdersRes.count || 0);
+
+      const tasks = REWARD_TASK_DEFINITIONS.map((task) => {
+        const pKey = periods[task.cadence];
+        const existing = claims.find((c) => c.task_key === task.task_key && c.period_key === pKey);
+        let eligible = true;
+        if (task.requirement === 'profile_complete') eligible = profileComplete;
+        if (task.requirement === 'monthly_order') eligible = monthlyOrderCount >= 1;
+
+        return {
+          ...task,
+          period_key: pKey,
+          eligible,
+          claimed: Boolean(existing),
+          claimed_code: existing?.coupon_code || null,
+          claimed_at: existing?.claimed_at || null,
+        };
+      });
+
+      return res.json({
+        authenticated: true,
+        needsMigration,
+        currency,
+        periodKeys: periods,
+        profileComplete,
+        monthlyOrderCount,
+        tasks,
+        wallet: walletRes.data || [],
+      });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rewards/claim', requireUser, async (req: UserRequest, res) => {
+    try {
+      const taskKey = String(req.body?.taskKey || '').trim();
+      const clientProgress = req.body?.clientProgress || {};
+      const task = REWARD_TASK_DEFINITIONS.find((t) => t.task_key === taskKey);
+      if (!task) {
+        return res.status(400).json({ error: 'Unknown reward task.' });
+      }
+
+      const sb = getServiceSupabase();
+      const periods = getDhakaPeriodKeys();
+      const periodKey = periods[task.cadence];
+
+      if (task.requirement === 'explore' && !clientProgress.exploredShop) {
+        return res.status(400).json({ error: 'Please visit Shop or Custom Builder first to complete this daily task.' });
+      }
+      if (task.requirement === 'custom_plan' && !clientProgress.designedCustom) {
+        return res.status(400).json({ error: 'Please open the Custom Blanket Builder first to complete this weekly task.' });
+      }
+      if (task.requirement === 'profile_complete') {
+        const { data: prof, error: profErr } = await sb
+          .from('user_profiles')
+          .select('*')
+          .eq('auth_user_id', req.authUser!.id)
+          .maybeSingle();
+        if (profErr && isMissingSchemaError(profErr)) {
+          return res.status(400).json({
+            error: 'Please run supabase/migrations/006_user_accounts_and_rewards.sql first.',
+          });
+        }
+        const ok = Boolean(
+          prof?.full_name?.trim() &&
+            prof?.phone?.trim() &&
+            prof?.full_address?.trim() &&
+            prof?.district?.trim() &&
+            prof?.area?.trim()
+        );
+        if (!ok) {
+          return res.status(400).json({ error: 'Complete your Name, Phone & Full Delivery Address in Profile first.' });
+        }
+      }
+      if (task.requirement === 'monthly_order') {
+        const { count } = await sb
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('auth_user_id', req.authUser!.id)
+          .gte('created_at', periods.monthStartUtcIso);
+        if (!count || count < 1) {
+          return res.status(400).json({ error: 'Place at least 1 order while signed in this month to unlock this reward.' });
+        }
+      }
+
+      const { data: existingClaim, error: existingErr } = await sb
+        .from('user_task_claims')
+        .select('*')
+        .eq('auth_user_id', req.authUser!.id)
+        .eq('task_key', task.task_key)
+        .eq('period_key', periodKey)
+        .maybeSingle();
+
+      if (existingErr && isMissingSchemaError(existingErr)) {
+        return res.status(400).json({
+          error: 'Please run supabase/migrations/006_user_accounts_and_rewards.sql in Supabase SQL Editor first.',
+        });
+      }
+      if (existingClaim) {
+        return res.status(409).json({
+          error: `You already claimed this ${task.cadence} reward (${existingClaim.coupon_code}).`,
+        });
+      }
+
+      const couponCode = generatePersonalCouponCode(task.cadence);
+      const expiresAt = new Date(Date.now() + task.valid_days * 24 * 60 * 60 * 1000).toISOString();
+
+      const { data: createdCoupon, error: couponErr } = await sb
+        .from('coupons')
+        .insert({
+          code: couponCode,
+          description: `${task.title_en} (${periodKey})`,
+          discount_type: task.discount_type,
+          discount_value: task.discount_value,
+          min_order_amount: task.min_order_amount,
+          is_active: true,
+          expires_at: expiresAt,
+          owner_auth_user_id: req.authUser!.id,
+          source_cadence: task.cadence,
+          max_uses: 1,
+          used_count: 0,
+        })
+        .select('*')
+        .single();
+
+      if (couponErr || !createdCoupon) {
+        return res.status(400).json({ error: couponErr?.message || 'Could not generate reward coupon.' });
+      }
+
+      const { data: createdClaim, error: claimErr } = await sb
+        .from('user_task_claims')
+        .insert({
+          auth_user_id: req.authUser!.id,
+          task_key: task.task_key,
+          cadence: task.cadence,
+          period_key: periodKey,
+          coupon_id: createdCoupon.id,
+          coupon_code: couponCode,
+        })
+        .select('*')
+        .single();
+
+      if (claimErr) {
+        await sb.from('coupons').delete().eq('id', createdCoupon.id);
+        return res.status(409).json({ error: 'Reward already claimed for this period.' });
+      }
+
+      return res.json({ ok: true, coupon: createdCoupon, claim: createdClaim });
     } catch (err) {
       return res.status(500).json({ error: (err as Error).message });
     }

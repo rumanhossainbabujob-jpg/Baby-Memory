@@ -10,6 +10,8 @@ import type {
   Product,
   ReviewItem,
   SiteSettings,
+  UserCouponItem,
+  UserProfile,
 } from './types';
 import {
   DEFAULT_REVIEWS,
@@ -41,6 +43,9 @@ import {
 } from './pages/EditorialPages';
 import { AdminPage } from './pages/AdminPage';
 import { SetupGuidePage } from './pages/SetupGuidePage';
+import { AccountPage } from './pages/AccountPage';
+import { CouponsPage } from './pages/CouponsPage';
+import { getBrowserSupabase } from './lib/supabase';
 
 const PATH_TO_ROUTE: Record<string, PageRoute> = {
   '/': 'home',
@@ -60,6 +65,11 @@ const PATH_TO_ROUTE: Record<string, PageRoute> = {
   '/track-order': 'track-order',
   '/privacy-policy': 'privacy',
   '/terms-and-conditions': 'terms',
+  '/account': 'account',
+  '/login': 'account',
+  '/register': 'account',
+  '/order-history': 'order-history',
+  '/coupons': 'coupons',
   '/admin': 'admin',
   '/admin/quick-order': 'admin-quick-order',
   '/setup': 'setup',
@@ -82,6 +92,9 @@ const ROUTE_TO_PATH: Record<PageRoute, string> = {
   'track-order': '/track-order',
   privacy: '/privacy-policy',
   terms: '/terms-and-conditions',
+  account: '/account',
+  'order-history': '/order-history',
+  coupons: '/coupons',
   admin: '/admin',
   'admin-quick-order': '/admin/quick-order',
   setup: '/setup',
@@ -118,8 +131,21 @@ export default function App() {
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrderPayload | null>(null);
 
+  const [accessToken, setAccessToken] = useState('');
+  const [memberUser, setMemberUser] = useState<{ id: string; email: string; fullName?: string } | null>(null);
+  const [memberProfile, setMemberProfile] = useState<UserProfile | null>(null);
+  const [memberCoupons, setMemberCoupons] = useState<UserCouponItem[]>([]);
+  const [preselectedCouponCode, setPreselectedCouponCode] = useState('');
+  const [exploredShop, setExploredShop] = useState(() => {
+    const initial = getRouteFromLocation();
+    return initial === 'shop' || initial === 'product';
+  });
+  const [designedCustom, setDesignedCustom] = useState(() => getRouteFromLocation() === 'custom');
+
   const navigate = useCallback((nextRoute: PageRoute) => {
     setRoute(nextRoute);
+    if (nextRoute === 'shop' || nextRoute === 'product') setExploredShop(true);
+    if (nextRoute === 'custom') setDesignedCustom(true);
     const nextPath = ROUTE_TO_PATH[nextRoute] || '/';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
@@ -128,10 +154,89 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onPopState = () => setRoute(getRouteFromLocation());
+    const onPopState = () => {
+      const next = getRouteFromLocation();
+      setRoute(next);
+      if (next === 'shop' || next === 'product') setExploredShop(true);
+      if (next === 'custom') setDesignedCustom(true);
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  const refreshMemberSession = useCallback(async () => {
+    const sb = getBrowserSupabase();
+    if (!sb) {
+      setAccessToken('');
+      setMemberUser(null);
+      setMemberProfile(null);
+      setMemberCoupons([]);
+      return;
+    }
+
+    const { data } = await sb.auth.getSession();
+    const session = data.session;
+    if (!session?.access_token || !session.user) {
+      setAccessToken('');
+      setMemberUser(null);
+      setMemberProfile(null);
+      setMemberCoupons([]);
+      return;
+    }
+
+    const token = session.access_token;
+    setAccessToken(token);
+    const metaName =
+      typeof session.user.user_metadata?.full_name === 'string'
+        ? session.user.user_metadata.full_name
+        : '';
+    setMemberUser({
+      id: session.user.id,
+      email: session.user.email || '',
+      fullName: metaName,
+    });
+
+    try {
+      const [profRes, rewardRes] = await Promise.all([
+        fetch('/api/account/profile', {
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((r) => r.json()),
+        fetch('/api/rewards/tasks', {
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((r) => r.json()),
+      ]);
+      if (profRes?.profile) {
+        setMemberProfile(profRes.profile);
+        if (profRes.profile.full_name) {
+          setMemberUser({
+            id: session.user.id,
+            email: session.user.email || '',
+            fullName: profRes.profile.full_name,
+          });
+        }
+      }
+      if (Array.isArray(rewardRes?.wallet)) {
+        setMemberCoupons(rewardRes.wallet);
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+  }, []);
+
+  const handleMemberSignOut = useCallback(async () => {
+    const sb = getBrowserSupabase();
+    if (sb) {
+      await sb.auth.signOut();
+    }
+    setAccessToken('');
+    setMemberUser(null);
+    setMemberProfile(null);
+    setMemberCoupons([]);
+    setPreselectedCouponCode('');
+    if (route === 'account' || route === 'order-history') {
+      navigate('home');
+    }
+  }, [navigate, route]);
 
   const loadStorefront = useCallback(async () => {
     try {
@@ -164,7 +269,16 @@ export default function App() {
 
   useEffect(() => {
     loadStorefront();
-  }, [loadStorefront]);
+    refreshMemberSession();
+    const sb = getBrowserSupabase();
+    if (!sb) return;
+    const { data: sub } = sb.auth.onAuthStateChange(() => {
+      refreshMemberSession();
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [loadStorefront, refreshMemberSession]);
 
   const handleAddToCart = (
     product: Product,
@@ -209,6 +323,8 @@ export default function App() {
         onOpenCartDrawer={() => setCartDrawerOpen(true)}
         settings={settings}
         health={health}
+        memberUser={memberUser}
+        onMemberSignOut={handleMemberSignOut}
       >
         {route === 'home' && (
           <HomePage
@@ -291,17 +407,30 @@ export default function App() {
             items={cartItems}
             settings={settings}
             health={health}
+            memberUser={memberUser}
+            memberProfile={memberProfile}
+            accessToken={accessToken}
+            memberCoupons={memberCoupons}
+            preselectedCouponCode={preselectedCouponCode}
+            onAuthChanged={refreshMemberSession}
             onNavigate={navigate}
             onOrderConfirmed={(payload) => {
               setConfirmedOrder(payload);
               setCartItems([]);
+              setPreselectedCouponCode('');
+              refreshMemberSession();
               navigate('confirmation');
             }}
           />
         )}
 
         {route === 'confirmation' && (
-          <OrderConfirmationPage confirmation={confirmedOrder} settings={settings} onNavigate={navigate} />
+          <OrderConfirmationPage
+            confirmation={confirmedOrder}
+            settings={settings}
+            isMember={Boolean(memberUser)}
+            onNavigate={navigate}
+          />
         )}
 
         {route === 'track-order' && (
@@ -310,6 +439,37 @@ export default function App() {
             health={health}
             initialOrderCode={confirmedOrder?.orderCode || ''}
             initialPhone={confirmedOrder?.customerPhone || ''}
+            onNavigate={navigate}
+          />
+        )}
+
+        {(route === 'account' || route === 'order-history') && (
+          <AccountPage
+            initialSection={route === 'order-history' ? 'orders' : 'profile'}
+            health={health}
+            settings={settings}
+            accessToken={accessToken}
+            memberUser={memberUser}
+            onAuthChanged={refreshMemberSession}
+            onProfileUpdated={setMemberProfile}
+            onNavigate={navigate}
+          />
+        )}
+
+        {route === 'coupons' && (
+          <CouponsPage
+            health={health}
+            settings={settings}
+            accessToken={accessToken}
+            memberUser={memberUser}
+            exploredShop={exploredShop}
+            designedCustom={designedCustom}
+            hasCartItems={cartItems.length > 0}
+            onSelectCouponForCheckout={(code, goCheckout) => {
+              setPreselectedCouponCode(code);
+              navigate(goCheckout ? 'checkout' : 'shop');
+            }}
+            onWalletUpdated={setMemberCoupons}
             onNavigate={navigate}
           />
         )}

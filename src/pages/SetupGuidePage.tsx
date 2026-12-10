@@ -54,7 +54,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
             Connect Supabase to Baby Memory
           </h1>
-          <p className="text-sm sm:text-base text-[#8D7C83] mt-2 max-w-2xl">
+          <p className="text-sm sm:text-base text-[#5E4F56] mt-2 max-w-2xl">
             Baby Memory never simulates fake database operations. Follow these verified steps to provision PostgreSQL, Row Level Security, private Storage buckets, and your single Admin login.
           </p>
         </div>
@@ -76,7 +76,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
             <KeyRound className="w-4 h-4" />
             <h2 className="text-sm font-semibold text-[#3C3035]">1. Environment Variables (.env / AI Studio Secrets)</h2>
           </div>
-          <p className="text-xs text-[#8D7C83] leading-relaxed">
+          <p className="text-xs text-[#5E4F56] leading-relaxed">
             Keep <code className="font-mono text-[#3C3035]">SUPABASE_SERVICE_ROLE_KEY</code> strictly on the server—never prefix it with <code className="font-mono">VITE_</code>.
           </p>
           <pre className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-3.5 text-[11px] font-mono overflow-x-auto text-[#3C3035]">
@@ -97,7 +97,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
             <Shield className="w-4 h-4" />
             <h2 className="text-sm font-semibold text-[#3C3035]">2. Single Admin Provisioning</h2>
           </div>
-          <p className="text-xs text-[#8D7C83] leading-relaxed">
+          <p className="text-xs text-[#5E4F56] leading-relaxed">
             Create one user in <strong>Supabase Authentication → Users</strong> (Auto Confirm enabled), copy their UUID, and insert into <code className="font-mono">public.admins</code>.
           </p>
           <pre className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-3.5 text-[11px] font-mono overflow-x-auto text-[#3C3035]">
@@ -132,7 +132,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
                 className={`px-3 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
                   activeDoc === d.key
                     ? 'bg-[#3C3035] text-white'
-                    : 'bg-[#FFF8FA] text-[#8D7C83] border border-[#F0DDE3]'
+                    : 'bg-[#FFF8FA] text-[#5E4F56] border border-[#F0DDE3]'
                 }`}
               >
                 {d.label}
@@ -144,7 +144,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
         {currentDoc && (
           <div className="p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono text-[#8D7C83]">supabase/{currentDoc.label}</span>
+              <span className="text-xs font-mono text-[#5E4F56]">supabase/{currentDoc.label}</span>
               <button
                 type="button"
                 onClick={() => copyText(currentDoc.key, currentDoc.content)}
@@ -163,7 +163,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
 
       {/* Edge Functions & Vercel */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-2.5 text-xs text-[#8D7C83]">
+        <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-2.5 text-xs text-[#5E4F56]">
           <div className="flex items-center gap-2 text-[#3C3035] font-semibold text-sm">
             <HardDrive className="w-4 h-4 text-[#C97891]" />
             <span>4. Storage Buckets &amp; Edge Functions</span>
@@ -176,7 +176,7 @@ values ('PASTE-AUTH-USER-UUID-HERE', 'admin@babymemory.studio', 'Studio Administ
           </p>
         </div>
 
-        <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-2.5 text-xs text-[#8D7C83]">
+        <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-2.5 text-xs text-[#5E4F56]">
           <div className="flex items-center gap-2 text-[#3C3035] font-semibold text-sm">
             <Rocket className="w-4 h-4 text-[#C97891]" />
             <span>5. Render Deployment</span>
