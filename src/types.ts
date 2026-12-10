@@ -16,6 +16,7 @@ export type PageRoute =
   | 'privacy'
   | 'terms'
   | 'admin'
+  | 'admin-quick-order'
   | 'setup';
 
 export type OrderStatus =
@@ -156,6 +157,20 @@ export interface SiteSettings {
   seo_title: string;
   seo_description: string;
   logo_url?: string | null;
+}
+
+export interface EmailSettings {
+  is_enabled: boolean;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_secure: boolean;
+  smtp_user: string;
+  smtp_pass: string;
+  has_smtp_pass?: boolean;
+  from_name: string;
+  from_email: string;
+  reply_to_email: string;
+  website_url: string;
 }
 
 export interface CustomDesignInput {

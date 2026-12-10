@@ -61,6 +61,7 @@ const PATH_TO_ROUTE: Record<string, PageRoute> = {
   '/privacy-policy': 'privacy',
   '/terms-and-conditions': 'terms',
   '/admin': 'admin',
+  '/admin/quick-order': 'admin-quick-order',
   '/setup': 'setup',
 };
 
@@ -82,6 +83,7 @@ const ROUTE_TO_PATH: Record<PageRoute, string> = {
   privacy: '/privacy-policy',
   terms: '/terms-and-conditions',
   admin: '/admin',
+  'admin-quick-order': '/admin/quick-order',
   setup: '/setup',
 };
 
@@ -312,8 +314,13 @@ export default function App() {
           />
         )}
 
-        {route === 'admin' && (
-          <AdminPage health={health} onNavigate={navigate} onRefreshStorefront={loadStorefront} />
+        {(route === 'admin' || route === 'admin-quick-order') && (
+          <AdminPage
+            health={health}
+            initialTab={route === 'admin-quick-order' ? 'quick-order' : 'dashboard'}
+            onNavigate={navigate}
+            onRefreshStorefront={loadStorefront}
+          />
         )}
 
         {route === 'setup' && <SetupGuidePage health={health} onNavigate={navigate} />}

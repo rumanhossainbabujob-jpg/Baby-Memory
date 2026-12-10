@@ -98,7 +98,7 @@ export function Layout({
             {brandDisplay}
           </button>
 
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#8D7C83]">
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#5E4F56]">
             {primaryNav.map((item) => {
               const active = currentRoute === item.route;
               return (
@@ -145,7 +145,7 @@ export function Layout({
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-[#F0DDE3] bg-white px-6 py-5 space-y-2">
             <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#F0DDE3]">
-              <span className="text-xs font-semibold text-[#8D7C83] flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#5E4F56] flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-[#C97891]" />
                 Language / ভাষা
               </span>
@@ -154,7 +154,7 @@ export function Layout({
                   type="button"
                   onClick={() => setLang('en')}
                   className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-                    lang === 'en' ? 'bg-[#E8A6B7] text-[#3C3035]' : 'text-[#8D7C83]'
+                    lang === 'en' ? 'bg-[#E8A6B7] text-[#3C3035]' : 'text-[#5E4F56]'
                   }`}
                 >
                   EN
@@ -163,7 +163,7 @@ export function Layout({
                   type="button"
                   onClick={() => setLang('bn')}
                   className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-                    lang === 'bn' ? 'bg-[#E8A6B7] text-[#3C3035]' : 'text-[#8D7C83]'
+                    lang === 'bn' ? 'bg-[#E8A6B7] text-[#3C3035]' : 'text-[#5E4F56]'
                   }`}
                 >
                   বাংলা
@@ -215,7 +215,7 @@ export function Layout({
           className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
             lang === 'en'
               ? 'bg-[#E8A6B7] text-[#3C3035]'
-              : 'text-[#8D7C83] hover:text-[#3C3035]'
+              : 'text-[#5E4F56] hover:text-[#3C3035]'
           }`}
         >
           EN
@@ -226,7 +226,7 @@ export function Layout({
           className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
             lang === 'bn'
               ? 'bg-[#E8A6B7] text-[#3C3035]'
-              : 'text-[#8D7C83] hover:text-[#3C3035]'
+              : 'text-[#5E4F56] hover:text-[#3C3035]'
           }`}
         >
           বাংলা
@@ -274,10 +274,10 @@ export function Layout({
             <div className="font-display text-3xl font-semibold text-[#3C3035]">
               {brandDisplay}
             </div>
-            <p className="text-sm text-[#8D7C83] leading-relaxed max-w-sm">
+            <p className="text-sm text-[#5E4F56] leading-relaxed max-w-sm">
               {taglineDisplay}
             </p>
-            <div className="pt-2 text-xs text-[#8D7C83] space-y-1">
+            <div className="pt-2 text-xs text-[#5E4F56] space-y-1">
               <p className="font-medium text-[#3C3035]">{t.footer.courierDesk}</p>
               <p>{settings.courier_recipient_name}</p>
               <p>{settings.courier_address}</p>
@@ -287,7 +287,7 @@ export function Layout({
 
           <div className="md:col-span-2 space-y-3">
             <p className="text-xs font-semibold tracking-wide text-[#3C3035]">{t.footer.collection}</p>
-            <ul className="space-y-2 text-sm text-[#8D7C83]">
+            <ul className="space-y-2 text-sm text-[#5E4F56]">
               <li>
                 <button type="button" onClick={() => handleNavClick('shop')} className="hover:text-[#C97891] cursor-pointer">
                   {t.nav.shop}
@@ -313,7 +313,7 @@ export function Layout({
 
           <div className="md:col-span-3 space-y-3">
             <p className="text-xs font-semibold tracking-wide text-[#3C3035]">{t.footer.customerCare}</p>
-            <ul className="space-y-2 text-sm text-[#8D7C83]">
+            <ul className="space-y-2 text-sm text-[#5E4F56]">
               <li>
                 <button type="button" onClick={() => handleNavClick('how-it-works')} className="hover:text-[#C97891] cursor-pointer">
                   {t.nav.howItWorks}
@@ -349,7 +349,7 @@ export function Layout({
 
           <div className="md:col-span-3 space-y-3">
             <p className="text-xs font-semibold tracking-wide text-[#3C3035]">{t.footer.atelierNotes}</p>
-            <p className="text-sm text-[#8D7C83] leading-relaxed">
+            <p className="text-sm text-[#5E4F56] leading-relaxed">
               {t.footer.newsletterDesc}
             </p>
             <form onSubmit={handleNewsletter} className="flex gap-2">
@@ -378,7 +378,7 @@ export function Layout({
           </div>
         </div>
 
-        <div className="border-t border-[#F0DDE3] px-6 sm:px-8 py-5 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8D7C83]">
+        <div className="border-t border-[#F0DDE3] px-6 sm:px-8 py-5 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5E4F56]">
           <p>© {new Date().getFullYear()} {brandDisplay}. {t.footer.copyright}</p>
           <div className="flex flex-wrap items-center gap-5">
             <button type="button" onClick={() => handleNavClick('privacy')} className="hover:text-[#3C3035] cursor-pointer">

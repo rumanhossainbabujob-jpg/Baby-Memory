@@ -10,7 +10,7 @@
   --color-pink-bg: #FFF8FA;
   --color-rose-accent: #C97891;
   --color-ink-dark: #3C3035;
-  --color-ink-muted: #8D7C83;
+  --color-ink-muted: #5E4F56;
   --color-border-soft: #F0DDE3;
 }
 
@@ -19,11 +19,44 @@
     font-family: var(--font-sans);
     background-color: #FFF8FA;
     color: #3C3035;
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+  }
+
+  html[lang="bn"] {
+    --font-display: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
+  }
+
+  html[lang="bn"] * {
+    letter-spacing: 0 !important;
+  }
+
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3,
+  html[lang="bn"] .font-display {
+    font-family: "Hind Siliguri", sans-serif;
+    line-height: 1.35;
+    font-weight: 600;
+  }
+
+  html[lang="bn"] p,
+  html[lang="bn"] li,
+  html[lang="bn"] label,
+  html[lang="bn"] button,
+  html[lang="bn"] input,
+  html[lang="bn"] select,
+  html[lang="bn"] textarea {
+    line-height: 1.7;
   }
 
   .tabular-nums {

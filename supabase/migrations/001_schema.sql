@@ -467,3 +467,24 @@ create table if not exists public.newsletter_subscribers (
   email text unique not null,
   created_at timestamptz not null default now()
 );
+
+-- 21. email_settings (Strictly Admin-only SMTP & transactional email configuration)
+create table if not exists public.email_settings (
+  id uuid primary key default gen_random_uuid(),
+  setting_key text unique not null default 'default',
+  is_enabled boolean not null default false,
+  smtp_host text not null default 'smtp.gmail.com',
+  smtp_port integer not null default 587 check (smtp_port between 1 and 65535),
+  smtp_secure boolean not null default false,
+  smtp_user text not null default '',
+  smtp_pass text not null default '',
+  from_name text not null default 'Baby Memory',
+  from_email text not null default '',
+  reply_to_email text not null default '',
+  website_url text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_email_settings_updated_at
+before update on public.email_settings
+for each row execute function public.set_updated_at();

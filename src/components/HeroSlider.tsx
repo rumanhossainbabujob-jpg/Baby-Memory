@@ -85,23 +85,23 @@ export function HeroSlider({ slides, onNavigate }: HeroSliderProps) {
                 alt={displayTitle}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#3C3035]/80 via-[#3C3035]/45 to-[#3C3035]/10" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#3C3035]/88 via-[#3C3035]/58 to-[#3C3035]/20" />
             </div>
           );
         })}
 
         <div className="relative z-10 max-w-7xl mx-auto h-full px-6 sm:px-10 lg:px-12 flex items-center">
           <div className="max-w-2xl text-white">
-            <p className="text-xs sm:text-sm tracking-wide text-[#F7DDE5] mb-3 font-medium">
+            <p className="text-xs sm:text-sm tracking-wide text-[#F7DDE5] mb-3 font-semibold drop-shadow-sm">
               {t.heroKicker}
             </p>
             <h1
-              className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.12] text-white mb-5"
+              className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.15] text-white mb-5 drop-shadow-sm"
               style={{ textWrap: 'balance' }}
             >
               {displayTitle}
             </h1>
-            <p className="text-base sm:text-lg text-[#FFF8FA]/90 leading-relaxed max-w-xl mb-8">
+            <p className="text-base sm:text-lg text-white/95 leading-relaxed max-w-xl mb-8 drop-shadow-sm">
               {displayDescription}
             </p>
             <div className="flex flex-wrap items-center gap-4">

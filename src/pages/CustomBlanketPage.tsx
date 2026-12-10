@@ -140,7 +140,7 @@ export function CustomBlanketPage({
         <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
           {t.custom.heading}
         </h1>
-        <p className="text-sm sm:text-base text-[#8D7C83] mt-2 leading-relaxed">
+        <p className="text-sm sm:text-base text-[#5E4F56] mt-2 leading-relaxed">
           {t.custom.subtitle}
         </p>
       </div>
@@ -276,7 +276,7 @@ export function CustomBlanketPage({
                   className="w-full px-4 py-2.5 text-sm font-mono tabular-nums bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
                 />
                 {activeSize && (
-                  <p className="text-[11px] text-[#8D7C83] mt-1">
+                  <p className="text-[11px] text-[#5E4F56] mt-1">
                     {t.custom.recommended} {activeSize.min_clothes_qty}+ {t.custom.pieces}
                   </p>
                 )}
@@ -303,7 +303,7 @@ export function CustomBlanketPage({
               </label>
               <div className="border border-dashed border-[#E8A6B7] bg-[#FFF8FA] rounded-xl p-5 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs text-[#8D7C83]">
+                  <div className="text-xs text-[#5E4F56]">
                     <p className="font-semibold text-[#3C3035]">{t.custom.refUploadSub}</p>
                     <p className="mt-0.5">{t.custom.refUploadImportant}</p>
                   </div>
@@ -350,7 +350,7 @@ export function CustomBlanketPage({
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#C97891]" />
                         {t.custom.uploadedOk}
                       </p>
-                      <p className="text-[#8D7C83] font-mono text-[11px] truncate max-w-xs">
+                      <p className="text-[#5E4F56] font-mono text-[11px] truncate max-w-xs">
                         {referencePhotoPath}
                       </p>
                     </div>
@@ -389,41 +389,41 @@ export function CustomBlanketPage({
 
           <div className="space-y-2.5 text-sm border-t border-[#F0DDE3] pt-4">
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.custom.sizeLabel}</span>
+              <span className="text-[#5E4F56]">{t.custom.sizeLabel}</span>
               <span className="font-semibold text-[#3C3035]">
                 {activeSize?.label} ({activeSize?.dimensions})
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.custom.backingTrim}</span>
+              <span className="text-[#5E4F56]">{t.custom.backingTrim}</span>
               <span className="font-medium text-[#3C3035]">{preferredColor}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.custom.patchworkStyle}</span>
+              <span className="text-[#5E4F56]">{t.custom.patchworkStyle}</span>
               <span className="font-medium text-[#3C3035]">{designPreference}</span>
             </div>
             {babyName && (
               <div className="flex justify-between">
-                <span className="text-[#8D7C83]">{t.custom.babyName}</span>
+                <span className="text-[#5E4F56]">{t.custom.babyName}</span>
                 <span className="font-medium text-[#3C3035]">{babyName}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.custom.declaredClothes}</span>
+              <span className="text-[#5E4F56]">{t.custom.declaredClothes}</span>
               <span className="font-medium text-[#3C3035] tabular-nums">{clothesCount} {t.custom.pieces}</span>
             </div>
           </div>
 
           <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-4 space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.shop.fixedSizePrice}</span>
+              <span className="text-[#5E4F56]">{t.shop.fixedSizePrice}</span>
               <span className="font-semibold text-[#3C3035] tabular-nums">
                 {activeSize ? formatMoney(activeSize.price, settings.currency, lang) : t.home.priceSetByStudio}
               </span>
             </div>
             {embroideryFee > 0 && (
               <div className="flex justify-between">
-                <span className="text-[#8D7C83]">{t.shop.embroideryFee}</span>
+                <span className="text-[#5E4F56]">{t.shop.embroideryFee}</span>
                 <span className="font-semibold text-[#3C3035] tabular-nums">
                   + {formatMoney(embroideryFee, settings.currency, lang)}
                 </span>

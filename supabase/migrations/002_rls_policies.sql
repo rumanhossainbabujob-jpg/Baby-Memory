@@ -43,6 +43,7 @@ alter table public.reviews enable row level security;
 alter table public.homepage_slides enable row level security;
 alter table public.site_settings enable row level security;
 alter table public.newsletter_subscribers enable row level security;
+alter table public.email_settings enable row level security;
 
 -- ADMINS: Only verified admin can view own record
 create policy "admin_select_self" on public.admins
@@ -123,3 +124,6 @@ create policy "public_insert_newsletter" on public.newsletter_subscribers
   for insert with check (char_length(email) between 5 and 255);
 create policy "admin_manage_newsletter" on public.newsletter_subscribers
   for select using (public.is_verified_admin());
+
+create policy "admin_only_email_settings" on public.email_settings
+  for all using (public.is_verified_admin()) with check (public.is_verified_admin());

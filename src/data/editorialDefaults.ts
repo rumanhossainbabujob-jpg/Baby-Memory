@@ -200,7 +200,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     bKash: 'Configure your studio bKash Merchant/Personal number and instructions in Admin Settings.',
     Nagad: 'Configure your studio Nagad instructions in Admin Settings.',
     'Bank Transfer': 'Configure your studio bank account details in Admin Settings.',
-    'Cash on Delivery': 'Available only after physical baby clothes are received and approved by our atelier.',
+    'Cash on Delivery': 'Pay the required advance percentage via bKash or Nagad to confirm your order and prevent parcel returns. Pay the rest upon delivery.',
+    cod_advance_percent: '25',
   },
   about_story:
     "Baby Memory began at a sunlit cutting table with a simple wish: that the tiniest outfits of a child's first year should never stay sealed away in storage boxes. Our tailors gently stabilize delicate cottons, muslins, and knits from the actual clothes your baby wore, transforming them into soft, heirloom blankets built to last for generations.",
@@ -310,6 +311,16 @@ export function formatMoney(amount: number, currency = 'BDT', lang: 'en' | 'bn' 
     maximumFractionDigits: 2,
   }).format(amount);
   return `${currency} ${formatted}`;
+}
+
+export function getCodAdvancePercent(settings?: Pick<SiteSettings, 'payment_instructions'> | null): number {
+  const raw = settings?.payment_instructions?.cod_advance_percent;
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return 25;
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return 25;
+  return Math.max(0, Math.min(100, Math.round(num)));
 }
 
 export const PRODUCT_BN_MAP: Record<string, { title: string; subtitle: string; description: string; category: string }> = {

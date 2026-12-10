@@ -57,7 +57,7 @@ export function ShopPage({
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
             {t.shop.heading}
           </h1>
-          <p className="text-sm sm:text-base text-[#8D7C83] mt-2 max-w-2xl">
+          <p className="text-sm sm:text-base text-[#5E4F56] mt-2 max-w-2xl">
             {t.shop.subtitle}
           </p>
         </div>
@@ -75,7 +75,7 @@ export function ShopPage({
       {/* Search & Filter Controls */}
       <div className="bg-white border border-[#F0DDE3] rounded-2xl p-4 sm:p-5 mb-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#8D7C83] absolute left-4 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#5E4F56] absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -93,7 +93,7 @@ export function ShopPage({
             className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               selectedCategory === 'all'
                 ? 'bg-[#3C3035] text-white'
-                : 'bg-[#FFF8FA] text-[#8D7C83] hover:text-[#3C3035] border border-[#F0DDE3]'
+                : 'bg-[#FFF8FA] text-[#5E4F56] hover:text-[#3C3035] border border-[#F0DDE3]'
             }`}
           >
             {t.shop.allStyles}
@@ -106,7 +106,7 @@ export function ShopPage({
               className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 selectedCategory === cat.slug
                   ? 'bg-[#3C3035] text-white'
-                  : 'bg-[#FFF8FA] text-[#8D7C83] hover:text-[#3C3035] border border-[#F0DDE3]'
+                  : 'bg-[#FFF8FA] text-[#5E4F56] hover:text-[#3C3035] border border-[#F0DDE3]'
               }`}
             >
               {cat.name}
@@ -123,7 +123,7 @@ export function ShopPage({
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 selectedSizeFilter === sz
                   ? 'bg-[#F7DDE5] text-[#3C3035] font-semibold'
-                  : 'text-[#8D7C83] hover:bg-[#FFF8FA]'
+                  : 'text-[#5E4F56] hover:bg-[#FFF8FA]'
               }`}
             >
               {sz === 'all' ? t.shop.anySize : sz}
@@ -136,7 +136,7 @@ export function ShopPage({
       {filtered.length === 0 ? (
         <div className="bg-white border border-[#F0DDE3] rounded-2xl p-12 text-center space-y-3">
           <p className="font-display text-2xl text-[#3C3035]">{t.shop.emptyHeading}</p>
-          <p className="text-sm text-[#8D7C83]">{t.shop.emptySub}</p>
+          <p className="text-sm text-[#5E4F56]">{t.shop.emptySub}</p>
           <button
             type="button"
             onClick={() => {
@@ -175,7 +175,7 @@ export function ShopPage({
                 </div>
                 <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-[#8D7C83]">
+                    <div className="flex items-center gap-2 text-xs text-[#5E4F56]">
                       <span>{bnProd?.category || product.category?.name || 'Memory Blanket'}</span>
                       <span aria-hidden="true">·</span>
                       <span>
@@ -185,7 +185,7 @@ export function ShopPage({
                     <h2 className="font-display text-2xl font-semibold text-[#3C3035]">
                       {bnProd?.title || product.title}
                     </h2>
-                    <p className="text-sm text-[#8D7C83] line-clamp-2 leading-relaxed">
+                    <p className="text-sm text-[#5E4F56] line-clamp-2 leading-relaxed">
                       {bnProd?.subtitle || product.subtitle || product.description}
                     </p>
                   </div>
@@ -258,7 +258,7 @@ export function ProductDetailsPage({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm font-medium text-[#8D7C83] hover:text-[#3C3035] mb-8 cursor-pointer"
+        className="inline-flex items-center gap-2 text-sm font-medium text-[#5E4F56] hover:text-[#3C3035] mb-8 cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>{t.shop.backToCollection}</span>
@@ -302,7 +302,7 @@ export function ProductDetailsPage({
             <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#3C3035] leading-tight">
               {bnProd?.title || product.title}
             </h1>
-            <p className="text-sm text-[#8D7C83] mt-3 leading-relaxed">
+            <p className="text-sm text-[#5E4F56] mt-3 leading-relaxed">
               {bnProd?.description || product.description}
             </p>
           </div>
@@ -311,7 +311,7 @@ export function ProductDetailsPage({
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-[#3C3035]">{t.shop.selectBlanketSize}</span>
               {activeSize && (
-                <span className="text-xs text-[#8D7C83] tabular-nums">{activeSize.dimensions}</span>
+                <span className="text-xs text-[#5E4F56] tabular-nums">{activeSize.dimensions}</span>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -334,7 +334,7 @@ export function ProductDetailsPage({
                         {formatMoney(size.price, settings.currency, lang)}
                       </span>
                     </div>
-                    <p className="text-xs text-[#8D7C83] mt-1 tabular-nums">
+                    <p className="text-xs text-[#5E4F56] mt-1 tabular-nums">
                       {t.shop.requiresOutfits} {size.min_clothes_qty}–{size.max_clothes_qty || size.min_clothes_qty + 6} {t.home.outfitsUnit}
                     </p>
                   </button>
@@ -358,7 +358,7 @@ export function ProductDetailsPage({
                     + {formatMoney(product.base_embroidery_fee, settings.currency, lang)}
                   </span>
                 </div>
-                <p className="text-xs text-[#8D7C83] mt-1">{t.shop.embroideryDesc}</p>
+                <p className="text-xs text-[#5E4F56] mt-1">{t.shop.embroideryDesc}</p>
               </div>
             </label>
           )}
@@ -366,7 +366,7 @@ export function ProductDetailsPage({
           {activeSize && (
             <div className="bg-[#FFF8FA] rounded-xl p-4 space-y-2 text-sm border border-[#F0DDE3]">
               <div className="flex justify-between">
-                <span className="text-[#8D7C83]">
+                <span className="text-[#5E4F56]">
                   {t.shop.fixedSizePrice} ({activeSize.label})
                 </span>
                 <span className="font-semibold text-[#3C3035] tabular-nums">
@@ -375,7 +375,7 @@ export function ProductDetailsPage({
               </div>
               {includeEmbroidery && (
                 <div className="flex justify-between">
-                  <span className="text-[#8D7C83]">{t.shop.embroideryFee}</span>
+                  <span className="text-[#5E4F56]">{t.shop.embroideryFee}</span>
                   <span className="font-semibold text-[#3C3035] tabular-nums">
                     {formatMoney(embroideryFee, settings.currency, lang)}
                   </span>
@@ -452,7 +452,7 @@ export function ProductDetailsPage({
             </div>
           </div>
 
-          <div className="space-y-3 pt-2 border-t border-[#F0DDE3] text-xs text-[#8D7C83]">
+          <div className="space-y-3 pt-2 border-t border-[#F0DDE3] text-xs text-[#5E4F56]">
             {activeSize && (
               <div className="flex items-center gap-2 text-[#3C3035]">
                 <ShieldCheck className="w-4 h-4 text-[#C97891]" />

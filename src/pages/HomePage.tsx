@@ -89,7 +89,7 @@ export function HomePage({
                   />
                 </div>
                 <div className="p-6 space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs text-[#8D7C83]">
+                  <div className="flex items-center gap-2 text-xs text-[#5E4F56]">
                     <span>{bnProd?.category || product.category?.name || 'Memory Quilt'}</span>
                     <span aria-hidden="true">·</span>
                     <span>
@@ -99,7 +99,7 @@ export function HomePage({
                   <h3 className="font-display text-2xl font-semibold text-[#3C3035] leading-snug">
                     {bnProd?.title || product.title}
                   </h3>
-                  <p className="text-sm text-[#8D7C83] line-clamp-2 leading-relaxed">
+                  <p className="text-sm text-[#5E4F56] line-clamp-2 leading-relaxed">
                     {bnProd?.subtitle || product.subtitle || product.description}
                   </p>
                   <div className="pt-3 flex items-center justify-between border-t border-[#F0DDE3]">
@@ -130,7 +130,7 @@ export function HomePage({
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#3C3035] leading-tight" style={{ textWrap: 'balance' }}>
                 {t.home.heartHeading}
               </h2>
-              <p className="text-sm sm:text-base text-[#8D7C83] leading-relaxed">
+              <p className="text-sm sm:text-base text-[#5E4F56] leading-relaxed">
                 {t.home.heartBody}
               </p>
 
@@ -138,7 +138,7 @@ export function HomePage({
               <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-2xl p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-[#3C3035]">{t.home.sizeGuideTitle}</span>
-                  <span className="text-xs text-[#8D7C83]">{t.home.fixedPricingNote}</span>
+                  <span className="text-xs text-[#5E4F56]">{t.home.fixedPricingNote}</span>
                 </div>
                 <div className="grid grid-cols-4 gap-2">
                   {firstProductSizes.map((size) => {
@@ -151,7 +151,7 @@ export function HomePage({
                         className={`py-2.5 px-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                           active
                             ? 'bg-[#E8A6B7] border-[#C97891] text-[#3C3035]'
-                            : 'bg-white border-[#F0DDE3] text-[#8D7C83] hover:text-[#3C3035]'
+                            : 'bg-white border-[#F0DDE3] text-[#5E4F56] hover:text-[#3C3035]'
                         }`}
                       >
                         {size.label}
@@ -162,17 +162,17 @@ export function HomePage({
                 {selectedSize && (
                   <div className="pt-2 space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-[#8D7C83]">{t.home.dimensions}</span>
+                      <span className="text-[#5E4F56]">{t.home.dimensions}</span>
                       <span className="font-medium text-[#3C3035] tabular-nums">{selectedSize.dimensions}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#8D7C83]">{t.home.requiredClothes}</span>
+                      <span className="text-[#5E4F56]">{t.home.requiredClothes}</span>
                       <span className="font-medium text-[#3C3035] tabular-nums">
                         {selectedSize.min_clothes_qty}–{selectedSize.max_clothes_qty || selectedSize.min_clothes_qty + 6} {t.home.outfitsUnit}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#8D7C83]">{t.home.handmadeTimeline}</span>
+                      <span className="text-[#5E4F56]">{t.home.handmadeTimeline}</span>
                       <span className="font-medium text-[#3C3035] tabular-nums">
                         {selectedSize.production_days_min}–{selectedSize.production_days_max} {t.home.daysAfterReceipt}
                       </span>
@@ -203,7 +203,7 @@ export function HomePage({
                 </div>
               </div>
 
-              <div className="pt-1 text-xs text-[#8D7C83] space-y-1">
+              <div className="pt-1 text-xs text-[#5E4F56] space-y-1">
                 <p className="font-semibold text-[#3C3035]">{t.home.courierReceiving}</p>
                 <p>{settings.courier_recipient_name} · {settings.courier_address}</p>
               </div>
@@ -220,8 +220,8 @@ export function HomePage({
                     {item.step}
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold text-[#3C3035] mb-1">{item.title}</h3>
-                    <p className="text-xs text-[#8D7C83] leading-relaxed">{item.detail}</p>
+                    <h3 className="text-sm sm:text-[15px] font-semibold text-[#3C3035] mb-1">{item.title}</h3>
+                    <p className="text-[13px] text-[#5E4F56] leading-relaxed">{item.detail}</p>
                   </div>
                 </div>
               ))}
@@ -240,24 +240,24 @@ export function HomePage({
             <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#3C3035]" style={{ textWrap: 'balance' }}>
               {t.home.beforeAfterHeading}
             </h2>
-            <p className="text-sm sm:text-base text-[#8D7C83] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#5E4F56] leading-relaxed">
               {t.home.beforeAfterBody}
             </p>
             <div className="grid grid-cols-3 gap-4 pt-3 border-t border-[#F0DDE3]">
               <div>
                 <Scissors className="w-4 h-4 text-[#C97891] mb-1.5" />
                 <p className="text-xs font-semibold text-[#3C3035]">{t.home.pillar1Title}</p>
-                <p className="text-xs text-[#8D7C83]">{t.home.pillar1Sub}</p>
+                <p className="text-xs text-[#5E4F56]">{t.home.pillar1Sub}</p>
               </div>
               <div>
                 <PackageCheck className="w-4 h-4 text-[#C97891] mb-1.5" />
                 <p className="text-xs font-semibold text-[#3C3035]">{t.home.pillar2Title}</p>
-                <p className="text-xs text-[#8D7C83]">{t.home.pillar2Sub}</p>
+                <p className="text-xs text-[#5E4F56]">{t.home.pillar2Sub}</p>
               </div>
               <div>
                 <Sparkles className="w-4 h-4 text-[#C97891] mb-1.5" />
                 <p className="text-xs font-semibold text-[#3C3035]">{t.home.pillar3Title}</p>
-                <p className="text-xs text-[#8D7C83]">{t.home.pillar3Sub}</p>
+                <p className="text-xs text-[#5E4F56]">{t.home.pillar3Sub}</p>
               </div>
             </div>
           </div>
@@ -286,7 +286,7 @@ export function HomePage({
                   </div>
                   <div className="p-4">
                     <p className="text-sm font-semibold text-[#3C3035]">{bnGal?.title || gal.title}</p>
-                    <p className="text-xs text-[#8D7C83] mt-0.5">{bnGal?.garmentsUsed || gal.garmentsUsed}</p>
+                    <p className="text-xs text-[#5E4F56] mt-0.5">{bnGal?.garmentsUsed || gal.garmentsUsed}</p>
                   </div>
                 </div>
               );
@@ -304,7 +304,7 @@ export function HomePage({
               <p className="text-sm text-[#3C3035] leading-relaxed">&ldquo;{rev.quote}&rdquo;</p>
               <footer className="pt-3 border-t border-[#F0DDE3] text-xs">
                 <p className="font-semibold text-[#3C3035]">{rev.customer_name}</p>
-                <p className="text-[#8D7C83]">
+                <p className="text-[#5E4F56]">
                   {[rev.baby_age_label, rev.location].filter(Boolean).join(' · ')}
                 </p>
               </footer>
@@ -345,7 +345,7 @@ export function HomePage({
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-6 pb-5 text-sm text-[#8D7C83] leading-relaxed">
+                  <div className="px-6 pb-5 text-sm text-[#5E4F56] leading-relaxed">
                     {item.a}
                   </div>
                 )}

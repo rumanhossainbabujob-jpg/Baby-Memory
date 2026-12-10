@@ -16,7 +16,7 @@ import type {
   PaymentMethod,
   SiteSettings,
 } from '../types';
-import { formatMoney } from '../data/editorialDefaults';
+import { formatMoney, getCodAdvancePercent } from '../data/editorialDefaults';
 import { useLanguage } from '../i18n/LanguageContext';
 import { SafeImage } from '../components/SafeImage';
 
@@ -56,7 +56,7 @@ export function CartDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close bag"
-            className="w-9 h-9 rounded-full hover:bg-[#FFF8FA] flex items-center justify-center text-[#8D7C83] cursor-pointer"
+            className="w-9 h-9 rounded-full hover:bg-[#FFF8FA] flex items-center justify-center text-[#5E4F56] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -66,7 +66,7 @@ export function CartDrawer({
           {items.length === 0 ? (
             <div className="py-16 text-center space-y-3">
               <p className="font-display text-2xl text-[#3C3035]">{t.cartCheckout.emptyTitle}</p>
-              <p className="text-sm text-[#8D7C83]">{t.cartCheckout.emptySub}</p>
+              <p className="text-sm text-[#5E4F56]">{t.cartCheckout.emptySub}</p>
             </div>
           ) : (
             items.map((item) => {
@@ -83,12 +83,12 @@ export function CartDrawer({
                         type="button"
                         onClick={() => onRemoveItem(item.cartItemId)}
                         aria-label="Remove item"
-                        className="text-[#8D7C83] hover:text-[#C97891] cursor-pointer"
+                        className="text-[#5E4F56] hover:text-[#C97891] cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    <p className="text-xs text-[#8D7C83]">
+                    <p className="text-xs text-[#5E4F56]">
                       {item.sizeLabel} · {item.dimensions}
                     </p>
                     {item.customDesign?.babyName && (
@@ -126,7 +126,7 @@ export function CartDrawer({
         {items.length > 0 && (
           <div className="p-6 border-t border-[#F0DDE3] bg-[#FFF8FA] space-y-3">
             <div className="flex justify-between text-sm">
-              <span className="text-[#8D7C83]">{t.cartCheckout.subtotal}</span>
+              <span className="text-[#5E4F56]">{t.cartCheckout.subtotal}</span>
               <span className="font-semibold text-[#3C3035] tabular-nums">
                 {subtotal > 0 ? formatMoney(subtotal, settings.currency, lang) : t.home.priceSetByStudio}
               </span>
@@ -141,7 +141,7 @@ export function CartDrawer({
             <button
               type="button"
               onClick={onGoCart}
-              className="w-full text-xs font-semibold text-[#8D7C83] hover:text-[#3C3035] py-1 cursor-pointer"
+              className="w-full text-xs font-semibold text-[#5E4F56] hover:text-[#3C3035] py-1 cursor-pointer"
             >
               {t.cartCheckout.viewFullBag}
             </button>
@@ -181,7 +181,7 @@ export function CartPage({
       {items.length === 0 ? (
         <div className="bg-white border border-[#F0DDE3] rounded-2xl p-12 text-center space-y-4">
           <p className="font-display text-2xl text-[#3C3035]">{t.cartCheckout.emptyTitle}</p>
-          <p className="text-sm text-[#8D7C83]">{t.cartCheckout.emptySub}</p>
+          <p className="text-sm text-[#5E4F56]">{t.cartCheckout.emptySub}</p>
           <div className="flex justify-center gap-3 pt-2">
             <button
               type="button"
@@ -218,12 +218,12 @@ export function CartPage({
                       <button
                         type="button"
                         onClick={() => onRemoveItem(item.cartItemId)}
-                        className="text-xs text-[#8D7C83] hover:text-[#C97891] inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs text-[#5E4F56] hover:text-[#C97891] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> {t.cartCheckout.remove}
                       </button>
                     </div>
-                    <p className="text-xs text-[#8D7C83]">
+                    <p className="text-xs text-[#5E4F56]">
                       {item.sizeLabel} ({item.dimensions}) · {t.shop.requiresOutfits} {item.minClothesQty} {t.home.outfitsUnit}
                     </p>
                     {item.customDesign && (
@@ -268,12 +268,12 @@ export function CartPage({
           <div className="lg:col-span-4 bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-4">
             <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.cartCheckout.bagSummary}</h2>
             <div className="flex justify-between text-sm">
-              <span className="text-[#8D7C83]">{t.cartCheckout.subtotal}</span>
+              <span className="text-[#5E4F56]">{t.cartCheckout.subtotal}</span>
               <span className="font-semibold text-[#3C3035] tabular-nums">
                 {subtotal > 0 ? formatMoney(subtotal, settings.currency, lang) : t.home.priceSetByStudio}
               </span>
             </div>
-            <p className="text-xs text-[#8D7C83] leading-relaxed">{t.cartCheckout.bagNote}</p>
+            <p className="text-xs text-[#5E4F56] leading-relaxed">{t.cartCheckout.bagNote}</p>
             <button
               type="button"
               onClick={() => onNavigate('checkout')}
@@ -296,6 +296,12 @@ export interface ConfirmedOrderPayload {
   paymentMethod: PaymentMethod;
   paymentStatus: string;
   customerPhone: string;
+  customerEmail?: string;
+  emailSent?: boolean;
+  codAdvancePercent?: number;
+  codAdvanceAmount?: number;
+  codRemainingAmount?: number;
+  codAdvanceChannel?: string;
 }
 
 export function CheckoutPage({
@@ -330,6 +336,7 @@ export function CheckoutPage({
   const [couponMessage, setCouponMessage] = useState('');
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bKash');
+  const [codAdvanceChannel, setCodAdvanceChannel] = useState<'bKash' | 'Nagad'>('bKash');
   const [senderNumber, setSenderNumber] = useState('');
   const [transactionId, setTransactionId] = useState('');
   const [proofPath, setProofPath] = useState('');
@@ -354,6 +361,10 @@ export function CheckoutPage({
       ? Number(settings.delivery_charge_outside || 0)
       : Number(settings.delivery_charge_inside || 0);
   const grandTotal = Math.max(0, subtotal + embroideryTotal + deliveryCharge - couponDiscount);
+  const codAdvancePercent = getCodAdvancePercent(settings);
+  const requiresCodAdvance = paymentMethod === 'Cash on Delivery' && codAdvancePercent > 0 && grandTotal > 0;
+  const codAdvanceAmount = requiresCodAdvance ? Math.round((grandTotal * codAdvancePercent) / 100) : 0;
+  const codRemainingAmount = Math.max(0, grandTotal - codAdvanceAmount);
 
   const handleApplyCoupon = async () => {
     setCouponMessage('');
@@ -416,6 +427,10 @@ export function CheckoutPage({
       setError(lang === 'bn' ? 'দয়া করে পোশাক পাঠানো এবং শর্তাবলী উভয়টি স্বীকার করুন।' : 'Please acknowledge both the baby clothes mailing requirement and terms.');
       return;
     }
+    if (requiresCodAdvance && (!senderNumber.trim() || (!transactionId.trim() && !proofPath))) {
+      setError(t.cartCheckout.codRequiredTrx);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -443,6 +458,7 @@ export function CheckoutPage({
           customDesign: firstCustom,
           payment: {
             paymentMethod,
+            codAdvanceChannel: requiresCodAdvance ? codAdvanceChannel : undefined,
             senderNumber: senderNumber.trim(),
             transactionId: transactionId.trim(),
             proofPath,
@@ -464,6 +480,12 @@ export function CheckoutPage({
         paymentMethod,
         paymentStatus: transactionId.trim() || proofPath ? 'Pending Verification' : 'Unpaid',
         customerPhone: phone.trim(),
+        customerEmail: email.trim(),
+        emailSent: Boolean(data.email_sent),
+        codAdvancePercent: Number(data.cod_advance_percent || (requiresCodAdvance ? codAdvancePercent : 0)),
+        codAdvanceAmount: Number(data.cod_advance_amount || codAdvanceAmount),
+        codRemainingAmount: Number(data.cod_remaining_amount ?? codRemainingAmount),
+        codAdvanceChannel: data.cod_advance_channel || (requiresCodAdvance ? codAdvanceChannel : undefined),
       });
     } catch (err) {
       setError((err as Error).message);
@@ -554,10 +576,13 @@ export function CheckoutPage({
                 <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">{t.cartCheckout.email}</label>
                 <input
                   type="email"
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
                   className="w-full px-4 py-2.5 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
                 />
+                <p className="text-[11px] text-[#5E4F56] mt-1">{t.cartCheckout.emailHint}</p>
               </div>
             </div>
 
@@ -612,7 +637,7 @@ export function CheckoutPage({
                 className={`p-3.5 rounded-xl border text-left text-xs transition-colors cursor-pointer ${
                   deliveryZone === 'inside'
                     ? 'bg-[#FFF8FA] border-[#C97891] font-semibold text-[#3C3035]'
-                    : 'border-[#F0DDE3] text-[#8D7C83]'
+                    : 'border-[#F0DDE3] text-[#5E4F56]'
                 }`}
               >
                 <div>{t.cartCheckout.insideCity}</div>
@@ -626,7 +651,7 @@ export function CheckoutPage({
                 className={`p-3.5 rounded-xl border text-left text-xs transition-colors cursor-pointer ${
                   deliveryZone === 'outside'
                     ? 'bg-[#FFF8FA] border-[#C97891] font-semibold text-[#3C3035]'
-                    : 'border-[#F0DDE3] text-[#8D7C83]'
+                    : 'border-[#F0DDE3] text-[#5E4F56]'
                 }`}
               >
                 <div>{t.cartCheckout.outsideCity}</div>
@@ -648,7 +673,7 @@ export function CheckoutPage({
                   className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                     paymentMethod === method
                       ? 'bg-[#E8A6B7] border-[#C97891] text-[#3C3035]'
-                      : 'bg-[#FFF8FA] border-[#F0DDE3] text-[#8D7C83]'
+                      : 'bg-[#FFF8FA] border-[#F0DDE3] text-[#5E4F56]'
                   }`}
                 >
                   {method}
@@ -656,22 +681,72 @@ export function CheckoutPage({
               ))}
             </div>
 
-            <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-4 text-xs text-[#3C3035] leading-relaxed">
-              <p className="font-semibold mb-1">{paymentMethod} {t.cartCheckout.instructionsTitle}</p>
-              <p className="text-[#8D7C83]">
+            <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-4 text-xs text-[#3C3035] leading-relaxed space-y-2">
+              <p className="font-semibold">{paymentMethod} {t.cartCheckout.instructionsTitle}</p>
+              <p className="text-[#5E4F56]">
                 {settings.payment_instructions?.[paymentMethod] || ''}
               </p>
+              {requiresCodAdvance && (
+                <div className="mt-3 pt-3 border-t border-[#F0DDE3] space-y-3">
+                  <div>
+                    <p className="font-semibold text-[#C97891]">
+                      {t.cartCheckout.codAdvanceNoticeTitle} ({codAdvancePercent}%)
+                    </p>
+                    <p className="text-[#5E4F56] mt-0.5">{t.cartCheckout.codAdvanceNoticeDesc}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 bg-white border border-[#E8A6B7] rounded-xl p-3">
+                    <div>
+                      <p className="text-[11px] text-[#5E4F56]">
+                        {t.cartCheckout.codAdvanceNow} ({codAdvancePercent}%)
+                      </p>
+                      <p className="font-semibold text-sm text-[#C97891] tabular-nums">
+                        {formatMoney(codAdvanceAmount, settings.currency, lang)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[#5E4F56]">{t.cartCheckout.codDueOnDelivery}</p>
+                      <p className="font-semibold text-sm text-[#3C3035] tabular-nums">
+                        {formatMoney(codRemainingAmount, settings.currency, lang)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-[#3C3035]">{t.cartCheckout.codAdvanceChannel}</p>
+                    <div className="flex gap-2">
+                      {(['bKash', 'Nagad'] as const).map((ch) => (
+                        <button
+                          key={ch}
+                          type="button"
+                          onClick={() => setCodAdvanceChannel(ch)}
+                          className={`px-4 py-1.5 rounded-full border text-xs font-semibold cursor-pointer ${
+                            codAdvanceChannel === ch
+                              ? 'bg-[#E8A6B7] border-[#C97891] text-[#3C3035]'
+                              : 'bg-white border-[#F0DDE3] text-[#5E4F56]'
+                          }`}
+                        >
+                          {ch}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[#5E4F56] pt-1">
+                      {settings.payment_instructions?.[codAdvanceChannel] || ''}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {paymentMethod !== 'Cash on Delivery' && (
+            {(paymentMethod !== 'Cash on Delivery' || requiresCodAdvance) && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">
                       {t.cartCheckout.senderAcc}
+                      {requiresCodAdvance ? ' *' : ''}
                     </label>
                     <input
                       type="text"
+                      required={requiresCodAdvance}
                       value={senderNumber}
                       onChange={(e) => setSenderNumber(e.target.value)}
                       placeholder="01XXXXXXXXX"
@@ -681,9 +756,11 @@ export function CheckoutPage({
                   <div>
                     <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">
                       {t.cartCheckout.trxId}
+                      {requiresCodAdvance ? ' *' : ''}
                     </label>
                     <input
                       type="text"
+                      required={requiresCodAdvance && !proofPath}
                       value={transactionId}
                       onChange={(e) => setTransactionId(e.target.value)}
                       placeholder="e.g. 9HG42KL8M"
@@ -693,7 +770,7 @@ export function CheckoutPage({
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-dashed border-[#E8A6B7] bg-[#FFF8FA]">
-                  <div className="text-xs text-[#8D7C83]">
+                  <div className="text-xs text-[#5E4F56]">
                     <p className="font-semibold text-[#3C3035]">{t.cartCheckout.proofLabel}</p>
                     <p>{t.cartCheckout.proofSub}</p>
                   </div>
@@ -740,7 +817,7 @@ export function CheckoutPage({
                   <p className="font-medium text-[#3C3035]">
                     {item.productTitle} × {item.quantity}
                   </p>
-                  <p className="text-xs text-[#8D7C83]">
+                  <p className="text-xs text-[#5E4F56]">
                     {item.sizeLabel} ({item.dimensions})
                   </p>
                 </div>
@@ -775,17 +852,17 @@ export function CheckoutPage({
 
           <div className="space-y-2 text-sm pt-2 border-t border-[#F0DDE3]">
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.cartCheckout.blanketSubtotal}</span>
+              <span className="text-[#5E4F56]">{t.cartCheckout.blanketSubtotal}</span>
               <span className="tabular-nums font-medium">{formatMoney(subtotal, settings.currency, lang)}</span>
             </div>
             {embroideryTotal > 0 && (
               <div className="flex justify-between">
-                <span className="text-[#8D7C83]">{t.cartCheckout.embroideryCustom}</span>
+                <span className="text-[#5E4F56]">{t.cartCheckout.embroideryCustom}</span>
                 <span className="tabular-nums font-medium">{formatMoney(embroideryTotal, settings.currency, lang)}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-[#8D7C83]">{t.cartCheckout.deliveryCharge}</span>
+              <span className="text-[#5E4F56]">{t.cartCheckout.deliveryCharge}</span>
               <span className="tabular-nums font-medium">{formatMoney(deliveryCharge, settings.currency, lang)}</span>
             </div>
             {couponDiscount > 0 && (
@@ -800,6 +877,18 @@ export function CheckoutPage({
                 {grandTotal > 0 ? formatMoney(grandTotal, settings.currency, lang) : t.home.priceSetByStudio}
               </span>
             </div>
+            {requiresCodAdvance && (
+              <div className="pt-2 space-y-1.5 text-xs border-t border-dashed border-[#F0DDE3]">
+                <div className="flex justify-between text-[#C97891] font-semibold">
+                  <span>{t.cartCheckout.codAdvanceNow} ({codAdvancePercent}% · {codAdvanceChannel})</span>
+                  <span className="tabular-nums">{formatMoney(codAdvanceAmount, settings.currency, lang)}</span>
+                </div>
+                <div className="flex justify-between text-[#5E4F56]">
+                  <span>{t.cartCheckout.codDueOnDelivery}</span>
+                  <span className="tabular-nums font-medium">{formatMoney(codRemainingAmount, settings.currency, lang)}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl bg-[#FFF8FA] border border-[#F0DDE3] p-4 text-xs space-y-1">
@@ -807,7 +896,7 @@ export function CheckoutPage({
               <Package className="w-4 h-4 text-[#C97891]" />
               {t.cartCheckout.courierTo}
             </p>
-            <p className="text-[#8D7C83]">
+            <p className="text-[#5E4F56]">
               {settings.courier_recipient_name} · {settings.courier_address}
             </p>
           </div>
@@ -895,31 +984,58 @@ export function OrderConfirmationPage({
 
         <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
           <div>
-            <p className="text-xs text-[#8D7C83]">{t.cartCheckout.uniqueOrderId}</p>
+            <p className="text-xs text-[#5E4F56]">{t.cartCheckout.uniqueOrderId}</p>
             <p className="font-mono font-semibold text-lg text-[#3C3035] mt-0.5">{confirmation.orderCode}</p>
           </div>
           <div>
-            <p className="text-xs text-[#8D7C83]">{t.cartCheckout.orderTotal}</p>
+            <p className="text-xs text-[#5E4F56]">{t.cartCheckout.orderTotal}</p>
             <p className="font-semibold text-lg text-[#C97891] tabular-nums mt-0.5">
               {formatMoney(confirmation.totalAmount, confirmation.currency, lang)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#8D7C83]">{t.cartCheckout.paymentStatus}</p>
+            <p className="text-xs text-[#5E4F56]">{t.cartCheckout.paymentStatus}</p>
             <p className="font-semibold text-[#3C3035] mt-0.5">{translateStatus(confirmation.paymentStatus)}</p>
           </div>
         </div>
 
+        {Boolean(confirmation.codAdvanceAmount && confirmation.codAdvanceAmount > 0) && (
+          <div className="rounded-xl bg-[#FFF8FA] border border-[#F0DDE3] px-5 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <span className="text-[#5E4F56]">{t.cartCheckout.codAdvanceNow} ({confirmation.codAdvancePercent}% · {confirmation.codAdvanceChannel || 'bKash/Nagad'})</span>
+              <p className="font-semibold text-sm text-[#C97891] tabular-nums mt-0.5">
+                {formatMoney(Number(confirmation.codAdvanceAmount), confirmation.currency, lang)}
+              </p>
+            </div>
+            <div>
+              <span className="text-[#5E4F56]">{t.cartCheckout.codDueOnDelivery}</span>
+              <p className="font-semibold text-sm text-[#3C3035] tabular-nums mt-0.5">
+                {formatMoney(Number(confirmation.codRemainingAmount || 0), confirmation.currency, lang)}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {confirmation.emailSent && confirmation.customerEmail && (
+          <div className="rounded-xl bg-[#FFF8FA] border border-[#E8A6B7] px-4 py-3 text-xs text-[#3C3035] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[#C97891] shrink-0" />
+            <span>
+              {t.cartCheckout.emailSentNotice}{' '}
+              <strong className="font-mono">{confirmation.customerEmail}</strong>
+            </span>
+          </div>
+        )}
+
         <div className="space-y-3 text-sm">
           <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.cartCheckout.nextStepTitle}</h2>
-          <p className="text-[#8D7C83] leading-relaxed">
+          <p className="text-[#5E4F56] leading-relaxed">
             {t.cartCheckout.nextStepDesc} (<strong className="font-mono text-[#3C3035]">{confirmation.orderCode}</strong>)
           </p>
           <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-4 space-y-1 text-xs">
             <p className="font-semibold text-[#3C3035]">{settings.courier_recipient_name}</p>
-            <p className="text-[#8D7C83]">{settings.courier_address}</p>
+            <p className="text-[#5E4F56]">{settings.courier_address}</p>
             {settings.courier_phone && <p className="font-mono text-[#3C3035]">{settings.courier_phone}</p>}
-            <p className="text-[#8D7C83] pt-2">{settings.courier_instructions}</p>
+            <p className="text-[#5E4F56] pt-2">{settings.courier_instructions}</p>
           </div>
         </div>
 

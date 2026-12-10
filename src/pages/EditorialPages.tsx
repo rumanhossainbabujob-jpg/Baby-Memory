@@ -21,7 +21,7 @@ export function HowItWorksPage({
         <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
           {t.editorial.howHeading}
         </h1>
-        <p className="text-sm sm:text-base text-[#8D7C83] leading-relaxed">
+        <p className="text-sm sm:text-base text-[#5E4F56] leading-relaxed">
           {t.editorial.howSub}
         </p>
       </div>
@@ -34,7 +34,7 @@ export function HowItWorksPage({
             </span>
             <div>
               <h2 className="text-base font-semibold text-[#3C3035] mb-1.5">{s.title}</h2>
-              <p className="text-sm text-[#8D7C83] leading-relaxed">{s.detail}</p>
+              <p className="text-sm text-[#5E4F56] leading-relaxed">{s.detail}</p>
             </div>
           </div>
         ))}
@@ -43,7 +43,7 @@ export function HowItWorksPage({
       <div className="bg-[#F7DDE5]/60 border border-[#F0DDE3] rounded-2xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div>
           <h3 className="font-display text-2xl font-semibold text-[#3C3035]">{t.editorial.howBannerTitle}</h3>
-          <p className="text-sm text-[#8D7C83] mt-1">{t.editorial.howBannerSub}</p>
+          <p className="text-sm text-[#5E4F56] mt-1">{t.editorial.howBannerSub}</p>
         </div>
         <div className="flex flex-wrap gap-3 shrink-0">
           <button
@@ -82,7 +82,7 @@ export function FabricGuidePage({
         <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
           {t.editorial.fabricHeading}
         </h1>
-        <p className="text-sm sm:text-base text-[#8D7C83] max-w-2xl leading-relaxed">
+        <p className="text-sm sm:text-base text-[#5E4F56] max-w-2xl leading-relaxed">
           {t.editorial.fabricSub}
         </p>
       </div>
@@ -90,7 +90,7 @@ export function FabricGuidePage({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white border border-[#F0DDE3] rounded-2xl p-7 space-y-4">
           <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.editorial.whatWorksTitle}</h2>
-          <ul className="space-y-2.5 text-sm text-[#8D7C83]">
+          <ul className="space-y-2.5 text-sm text-[#5E4F56]">
             {t.editorial.whatWorksList.map((line, idx) => (
               <li key={idx} className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#C97891] shrink-0 mt-0.5" />
@@ -102,7 +102,7 @@ export function FabricGuidePage({
 
         <div className="bg-white border border-[#F0DDE3] rounded-2xl p-7 space-y-4">
           <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.editorial.packingTitle}</h2>
-          <ul className="space-y-2.5 text-sm text-[#8D7C83]">
+          <ul className="space-y-2.5 text-sm text-[#5E4F56]">
             {t.editorial.packingList.map((line, idx) => (
               <li key={idx} className="flex items-start gap-2.5">
                 <Package className="w-4 h-4 text-[#C97891] shrink-0 mt-0.5" />
@@ -119,10 +119,10 @@ export function FabricGuidePage({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
           <div className="space-y-1.5">
             <p className="font-semibold text-[#3C3035]">{settings.courier_recipient_name}</p>
-            <p className="text-[#8D7C83]">{settings.courier_address}</p>
+            <p className="text-[#5E4F56]">{settings.courier_address}</p>
             {settings.courier_phone && <p className="font-mono text-[#3C3035]">{settings.courier_phone}</p>}
           </div>
-          <p className="text-[#8D7C83] leading-relaxed">{settings.courier_instructions}</p>
+          <p className="text-[#5E4F56] leading-relaxed">{settings.courier_instructions}</p>
         </div>
         <div className="pt-3 flex flex-wrap gap-3">
           <button
@@ -166,7 +166,7 @@ export function GalleryPage({
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
             {t.editorial.galleryHeading}
           </h1>
-          <p className="text-sm sm:text-base text-[#8D7C83] mt-2 max-w-xl">
+          <p className="text-sm sm:text-base text-[#5E4F56] mt-2 max-w-xl">
             {t.editorial.gallerySub}
           </p>
         </div>
@@ -180,7 +180,7 @@ export function GalleryPage({
               className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 filter === cat
                   ? 'bg-[#3C3035] text-white'
-                  : 'bg-white border border-[#F0DDE3] text-[#8D7C83] hover:text-[#3C3035]'
+                  : 'bg-white border border-[#F0DDE3] text-[#5E4F56] hover:text-[#3C3035]'
               }`}
             >
               {cat === 'All' && lang === 'bn' ? 'সব' : cat}
@@ -211,7 +211,7 @@ export function GalleryPage({
               <div className="p-5 space-y-1">
                 <p className="text-xs text-[#C97891] font-medium">{item.category}</p>
                 <h2 className="font-display text-xl font-semibold text-[#3C3035]">{bnGal?.title || item.title}</h2>
-                <p className="text-xs text-[#8D7C83]">{bnGal?.garmentsUsed || item.garmentsUsed}</p>
+                <p className="text-xs text-[#5E4F56]">{bnGal?.garmentsUsed || item.garmentsUsed}</p>
               </div>
             </div>
           );
@@ -227,7 +227,7 @@ export function GalleryPage({
                 <p className="text-sm text-[#3C3035] leading-relaxed">&ldquo;{rev.quote}&rdquo;</p>
                 <div className="pt-3 border-t border-[#F0DDE3] text-xs">
                   <p className="font-semibold text-[#3C3035]">{rev.customer_name}</p>
-                  <p className="text-[#8D7C83]">{[rev.baby_age_label, rev.location].filter(Boolean).join(' · ')}</p>
+                  <p className="text-[#5E4F56]">{[rev.baby_age_label, rev.location].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
             ))}
@@ -255,10 +255,10 @@ export function AboutPage({
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035] leading-tight">
             {t.tagline}
           </h1>
-          <p className="text-sm sm:text-base text-[#8D7C83] leading-relaxed">
+          <p className="text-sm sm:text-base text-[#5E4F56] leading-relaxed">
             {lang === 'bn' ? ABOUT_STORY_BN : settings.about_story}
           </p>
-          <p className="text-sm text-[#8D7C83] leading-relaxed">
+          <p className="text-sm text-[#5E4F56] leading-relaxed">
             {t.editorial.aboutExtra}
           </p>
           <button
@@ -294,7 +294,7 @@ export function ContactPage({ settings }: { settings: SiteSettings }) {
         <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
           {t.editorial.contactHeading}
         </h1>
-        <p className="text-sm sm:text-base text-[#8D7C83] max-w-2xl">
+        <p className="text-sm sm:text-base text-[#5E4F56] max-w-2xl">
           {t.editorial.contactSub}
         </p>
       </div>
@@ -307,7 +307,7 @@ export function ContactPage({ settings }: { settings: SiteSettings }) {
               <MapPin className="w-4 h-4 text-[#C97891] shrink-0 mt-1" />
               <div>
                 <p className="font-semibold text-[#3C3035]">{settings.courier_recipient_name}</p>
-                <p className="text-[#8D7C83]">{settings.courier_address}</p>
+                <p className="text-[#5E4F56]">{settings.courier_address}</p>
               </div>
             </div>
             {settings.courier_phone && (
@@ -329,7 +329,7 @@ export function ContactPage({ settings }: { settings: SiteSettings }) {
 
         <div className="bg-white border border-[#F0DDE3] rounded-2xl p-7 space-y-4">
           <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.editorial.instantMsg}</h2>
-          <p className="text-sm text-[#8D7C83]">{t.editorial.instantMsgSub}</p>
+          <p className="text-sm text-[#5E4F56]">{t.editorial.instantMsgSub}</p>
           <div className="space-y-3 pt-2">
             <a
               href={whatsappUrl}
@@ -401,7 +401,7 @@ export function FaqPage({ settings }: { settings: SiteSettings }) {
                 <span className="text-base font-semibold text-[#3C3035]">{item.q}</span>
                 <ChevronDown className={`w-4 h-4 text-[#C97891] transition-transform ${open ? 'rotate-180' : ''}`} />
               </button>
-              {open && <div className="px-6 pb-5 text-sm text-[#8D7C83] leading-relaxed">{item.a}</div>}
+              {open && <div className="px-6 pb-5 text-sm text-[#5E4F56] leading-relaxed">{item.a}</div>}
             </div>
           );
         })}
@@ -415,7 +415,7 @@ export function PrivacyPolicyPage({ settings }: { settings: SiteSettings }) {
   return (
     <div className="max-w-4xl mx-auto px-6 sm:px-8 py-14 sm:py-18 space-y-6">
       <h1 className="font-display text-4xl font-semibold text-[#3C3035]">{t.editorial.privacyHeading}</h1>
-      <div className="bg-white border border-[#F0DDE3] rounded-2xl p-8 space-y-4 text-sm text-[#8D7C83] leading-relaxed">
+      <div className="bg-white border border-[#F0DDE3] rounded-2xl p-8 space-y-4 text-sm text-[#5E4F56] leading-relaxed">
         {lang === 'bn' ? (
           <>
             <p>
@@ -451,7 +451,7 @@ export function TermsPage() {
   return (
     <div className="max-w-4xl mx-auto px-6 sm:px-8 py-14 sm:py-18 space-y-6">
       <h1 className="font-display text-4xl font-semibold text-[#3C3035]">{t.editorial.termsHeading}</h1>
-      <div className="bg-white border border-[#F0DDE3] rounded-2xl p-8 space-y-4 text-sm text-[#8D7C83] leading-relaxed">
+      <div className="bg-white border border-[#F0DDE3] rounded-2xl p-8 space-y-4 text-sm text-[#5E4F56] leading-relaxed">
         {lang === 'bn' ? (
           <>
             <p>

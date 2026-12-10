@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, CheckCircle2, Truck, AlertCircle, Upload } from 'lucide-react';
 import type { HealthStatus, PageRoute, PaymentMethod, SiteSettings, TrackedOrder } from '../types';
 import { ORDER_TIMELINE_STEPS, formatMoney } from '../data/editorialDefaults';
@@ -18,11 +18,18 @@ export function TrackOrderPage({
   onNavigate: (route: PageRoute) => void;
 }) {
   const { lang, t, translateStatus } = useLanguage();
-  const [orderCode, setOrderCode] = useState(initialOrderCode);
-  const [phone, setPhone] = useState(initialPhone);
+  const [orderCode, setOrderCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('orderId') || initialOrderCode;
+  });
+  const [phone, setPhone] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('phone') || initialPhone;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [tracked, setTracked] = useState<TrackedOrder | null>(null);
+  const didAutoTrackRef = useRef(false);
 
   const [courierCompany, setCourierCompany] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -38,7 +45,11 @@ export function TrackOrderPage({
   const [paySaving, setPaySaving] = useState(false);
   const [payMessage, setPayMessage] = useState('');
 
-  const fetchTrackedOrder = async () => {
+  const fetchTrackedOrder = useCallback(async (overrideCode?: string, overridePhone?: string) => {
+    const targetCode = (overrideCode ?? orderCode).trim();
+    const targetPhone = (overridePhone ?? phone).trim();
+    if (!targetCode || !targetPhone) return;
+
     setError('');
     if (!health.configured) {
       setError(
@@ -53,7 +64,7 @@ export function TrackOrderPage({
       const res = await fetch('/api/orders/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderCode: orderCode.trim(), phone: phone.trim() }),
+        body: JSON.stringify({ orderCode: targetCode, phone: targetPhone }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not locate order.');
@@ -64,7 +75,18 @@ export function TrackOrderPage({
     } finally {
       setLoading(false);
     }
-  };
+  }, [health.configured, lang, orderCode, phone]);
+
+  useEffect(() => {
+    if (didAutoTrackRef.current || !health.configured) return;
+    const params = new URLSearchParams(window.location.search);
+    const qOrder = params.get('orderId');
+    const qPhone = params.get('phone');
+    if (qOrder && qPhone) {
+      didAutoTrackRef.current = true;
+      fetchTrackedOrder(qOrder, qPhone);
+    }
+  }, [health.configured, fetchTrackedOrder]);
 
   const handleTrackSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,7 +180,7 @@ export function TrackOrderPage({
         <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#3C3035]">
           {t.track.heading}
         </h1>
-        <p className="text-sm sm:text-base text-[#8D7C83]">{t.track.subtitle}</p>
+        <p className="text-sm sm:text-base text-[#5E4F56]">{t.track.subtitle}</p>
       </div>
 
       {!health.configured && (
@@ -226,7 +248,7 @@ export function TrackOrderPage({
           <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0DDE3]">
               <div>
-                <p className="text-xs text-[#8D7C83]">
+                <p className="text-xs text-[#5E4F56]">
                   {t.track.orderFor}: {tracked.customer_first_name} · {tracked.district}
                 </p>
                 <h2 className="font-display text-3xl font-semibold text-[#3C3035] font-mono">
@@ -235,7 +257,7 @@ export function TrackOrderPage({
               </div>
               <div className="text-left sm:text-right text-sm">
                 <p className="font-semibold text-[#C97891]">{translateStatus(tracked.status)}</p>
-                <p className="text-xs text-[#8D7C83] tabular-nums">
+                <p className="text-xs text-[#5E4F56] tabular-nums">
                   {t.track.paymentLabel}: {translateStatus(tracked.payment_status)} ·{' '}
                   {formatMoney(tracked.total_amount, tracked.currency, lang)}
                 </p>
@@ -259,7 +281,7 @@ export function TrackOrderPage({
                           ? 'bg-[#F7DDE5] border-[#C97891] text-[#3C3035] font-semibold'
                           : completed
                             ? 'bg-[#FFF8FA] border-[#E8A6B7] text-[#3C3035]'
-                            : 'bg-white border-[#F0DDE3] text-[#8D7C83]'
+                            : 'bg-white border-[#F0DDE3] text-[#5E4F56]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
@@ -283,9 +305,9 @@ export function TrackOrderPage({
                   >
                     <div>
                       <span className="font-semibold text-[#3C3035]">{translateStatus(ev.status)}</span>
-                      {ev.note && <span className="text-[#8D7C83]"> — {ev.note}</span>}
+                      {ev.note && <span className="text-[#5E4F56]"> — {ev.note}</span>}
                     </div>
-                    <span className="font-mono tabular-nums text-[#8D7C83] shrink-0">
+                    <span className="font-mono tabular-nums text-[#5E4F56] shrink-0">
                       {new Date(ev.created_at).toLocaleString()}
                     </span>
                   </div>
@@ -305,7 +327,7 @@ export function TrackOrderPage({
                   {t.track.submitCourierTitle}
                 </h3>
               </div>
-              <p className="text-xs text-[#8D7C83] leading-relaxed">
+              <p className="text-xs text-[#5E4F56] leading-relaxed">
                 {t.track.mailParcelTo} <strong>{settings.courier_recipient_name}</strong>, {settings.courier_address}. {t.track.studioConfirmNote}
               </p>
               <input
@@ -358,7 +380,7 @@ export function TrackOrderPage({
               <h3 className="font-display text-2xl font-semibold text-[#3C3035]">
                 {t.track.submitPaymentTitle}
               </h3>
-              <p className="text-xs text-[#8D7C83]">
+              <p className="text-xs text-[#5E4F56]">
                 {t.track.currentPayStatus} <strong className="text-[#3C3035]">{translateStatus(tracked.payment_status)}</strong>. {t.track.manualVerifyNote}
               </p>
               <select

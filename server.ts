@@ -6,6 +6,11 @@ import crypto from 'crypto';
 import multer from 'multer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createServer as createViteServer } from 'vite';
+import {
+  sendOrderConfirmationEmail,
+  sanitizeHttpUrl,
+  type EmailConfigRecord,
+} from './server/emailService.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -335,11 +340,17 @@ async function startServer() {
       if (
         !customer?.full_name ||
         !customer?.phone ||
+        !customer?.email ||
         !customer?.full_address ||
         !customer?.district ||
         !customer?.area
       ) {
-        return res.status(400).json({ error: 'Please complete all required delivery details.' });
+        return res.status(400).json({ error: 'Please complete all required delivery details including your email address.' });
+      }
+
+      const trimmedEmail = String(customer.email).trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid email address for order confirmation.' });
       }
 
       if (!courierInstructionsAck || !termsAccepted) {
@@ -356,7 +367,9 @@ async function startServer() {
 
       const { data: settings } = await sb
         .from('site_settings')
-        .select('currency, delivery_charge_inside, delivery_charge_outside')
+        .select(
+          'brand_name, tagline, currency, delivery_charge_inside, delivery_charge_outside, courier_recipient_name, courier_phone, courier_address, courier_instructions, support_email, whatsapp_number, payment_instructions'
+        )
         .eq('setting_key', 'default')
         .maybeSingle();
 
@@ -427,6 +440,28 @@ async function startServer() {
       }
 
       const totalAmount = Math.max(0, subtotal + totalCustomizationFee + deliveryCharge - discountAmount);
+      const rawCodPct = (settings?.payment_instructions as Record<string, unknown> | null)?.cod_advance_percent;
+      const codAdvancePercent =
+        rawCodPct === undefined || rawCodPct === null || String(rawCodPct).trim() === ''
+          ? 25
+          : Math.max(0, Math.min(100, Math.round(Number(rawCodPct) || 0)));
+      const requiresCodAdvance = payment?.paymentMethod === 'Cash on Delivery' && codAdvancePercent > 0 && totalAmount > 0;
+      const codAdvanceAmount = requiresCodAdvance ? Math.round((totalAmount * codAdvancePercent) / 100) : 0;
+      const codRemainingAmount = Math.max(0, totalAmount - codAdvanceAmount);
+      const codAdvanceChannel = requiresCodAdvance
+        ? String(payment?.codAdvanceChannel || 'bKash').trim()
+        : '';
+
+      if (requiresCodAdvance) {
+        const hasSender = Boolean(String(payment?.senderNumber || '').trim());
+        const hasProof = Boolean(String(payment?.transactionId || '').trim() || String(payment?.proofPath || '').trim());
+        if (!hasSender || !hasProof) {
+          return res.status(400).json({
+            error: `Cash on Delivery requires paying ${codAdvancePercent}% advance (${settings?.currency || 'BDT'} ${codAdvanceAmount}) via bKash/Nagad. Please enter your sender number and Transaction ID or upload a screenshot.`,
+          });
+        }
+      }
+
       const orderCode = generateOrderCode();
 
       const mappedDesign = customDesign
@@ -476,10 +511,100 @@ async function startServer() {
         return res.status(400).json({ error: error.message });
       }
 
+      const rpcResult = (data || {}) as { order_id?: string; order_code?: string; duplicate?: boolean };
+      let emailSent = false;
+
+      if (!rpcResult.duplicate && rpcResult.order_id && requiresCodAdvance) {
+        const currencyCode = settings?.currency || 'BDT';
+        await sb
+          .from('payments')
+          .update({
+            amount: codAdvanceAmount,
+            admin_notes: `COD Advance (${codAdvancePercent}% via ${codAdvanceChannel}): ${currencyCode} ${codAdvanceAmount} · Remaining Due on Delivery: ${currencyCode} ${codRemainingAmount}`,
+          })
+          .eq('order_id', rpcResult.order_id);
+      }
+
+      if (!rpcResult.duplicate) {
+        try {
+          const { data: emailCfg } = await sb
+            .from('email_settings')
+            .select('*')
+            .eq('setting_key', 'default')
+            .maybeSingle();
+
+          if (
+            emailCfg &&
+            emailCfg.is_enabled &&
+            emailCfg.smtp_host &&
+            emailCfg.smtp_user &&
+            emailCfg.smtp_pass
+          ) {
+            const reqOrigin = `${req.protocol}://${req.get('host')}`;
+            const websiteBaseUrl = sanitizeHttpUrl(
+              emailCfg.website_url || process.env.APP_URL || reqOrigin,
+              reqOrigin
+            );
+
+            const emailOutcome = await sendOrderConfirmationEmail(emailCfg as EmailConfigRecord, {
+              orderCode: rpcResult.order_code || orderCode,
+              createdAtIso: new Date().toISOString(),
+              currency: settings?.currency || 'BDT',
+              subtotal,
+              customizationFee: totalCustomizationFee,
+              deliveryCharge,
+              discountAmount,
+              totalAmount,
+              paymentMethod: mappedPayment?.payment_method || 'Pending Selection',
+              paymentStatus:
+                mappedPayment && (mappedPayment.transaction_id || mappedPayment.proof_path)
+                  ? 'Pending Verification'
+                  : 'Unpaid',
+              codAdvancePercent: requiresCodAdvance ? codAdvancePercent : undefined,
+              codAdvanceAmount: requiresCodAdvance ? codAdvanceAmount : undefined,
+              codRemainingAmount: requiresCodAdvance ? codRemainingAmount : undefined,
+              codAdvanceChannel: requiresCodAdvance ? codAdvanceChannel : undefined,
+              customer: {
+                full_name: String(customer.full_name).trim(),
+                phone: String(customer.phone).trim(),
+                alt_phone: customer.alt_phone ? String(customer.alt_phone).trim() : '',
+                email: trimmedEmail,
+                full_address: String(customer.full_address).trim(),
+                district: String(customer.district).trim(),
+                area: String(customer.area).trim(),
+                postal_code: customer.postal_code ? String(customer.postal_code).trim() : '',
+              },
+              items: validatedItems,
+              customDesign: mappedDesign,
+              customerNotes: customerNotes ? String(customerNotes).trim() : '',
+              studio: {
+                brandName: settings?.brand_name || 'Baby Memory',
+                tagline: settings?.tagline || 'Every Stitch Holds a Memory.',
+                courierRecipient: settings?.courier_recipient_name || 'Baby Memory Atelier — Receiving Desk',
+                courierPhone: settings?.courier_phone || '',
+                courierAddress: settings?.courier_address || '',
+                courierInstructions: settings?.courier_instructions || '',
+                supportEmail: settings?.support_email || '',
+                whatsappNumber: settings?.whatsapp_number || '',
+              },
+              websiteBaseUrl,
+            });
+            emailSent = emailOutcome.sent;
+          }
+        } catch (mailErr) {
+          console.error('Order confirmation email failed:', (mailErr as Error).message);
+        }
+      }
+
       return res.json({
-        ...(data as object),
+        ...rpcResult,
         total_amount: totalAmount,
         currency: settings?.currency || 'BDT',
+        email_sent: emailSent,
+        cod_advance_percent: requiresCodAdvance ? codAdvancePercent : 0,
+        cod_advance_amount: codAdvanceAmount,
+        cod_remaining_amount: codRemainingAmount,
+        cod_advance_channel: codAdvanceChannel,
       });
     } catch (err) {
       return res.status(500).json({ error: (err as Error).message });
@@ -810,6 +935,313 @@ async function startServer() {
       res.json({ orders: enriched });
     } catch (err) {
       res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/admin/quick-order', requireAdmin, async (req: AdminRequest, res) => {
+    try {
+      const {
+        customer,
+        items,
+        customDesign,
+        payment,
+        deliveryCharge: rawDeliveryCharge,
+        discountAmount: rawDiscountAmount,
+        customerNotes,
+        initialOrderStatus,
+        sendEmail,
+      } = req.body || {};
+
+      if (
+        !customer?.full_name ||
+        !customer?.phone ||
+        !customer?.full_address ||
+        !customer?.district ||
+        !customer?.area
+      ) {
+        return res.status(400).json({
+          error: 'Customer full name, phone, full address, district, and area are required.',
+        });
+      }
+
+      const trimmedEmail = customer?.email ? String(customer.email).trim() : '';
+      if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        return res.status(400).json({ error: 'Customer email address format is invalid.' });
+      }
+
+      if (!Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: 'Please include at least one blanket item.' });
+      }
+
+      const sb = getServiceSupabase();
+      const { data: settings } = await sb
+        .from('site_settings')
+        .select(
+          'brand_name, tagline, currency, delivery_charge_inside, delivery_charge_outside, courier_recipient_name, courier_phone, courier_address, courier_instructions, support_email, whatsapp_number, payment_instructions'
+        )
+        .eq('setting_key', 'default')
+        .maybeSingle();
+
+      let subtotal = 0;
+      let totalCustomizationFee = 0;
+      const preparedItems = [];
+
+      for (const rawItem of items) {
+        const qty = Math.max(1, Math.min(20, Math.round(Number(rawItem.quantity) || 1)));
+        const unitPrice = Math.max(0, Number(rawItem.unitPrice || 0));
+        const embroideryFee = rawItem.includeEmbroidery ? Math.max(0, Number(rawItem.embroideryFee || 0)) : 0;
+        const lineTotal = (unitPrice + embroideryFee) * qty;
+
+        subtotal += unitPrice * qty;
+        totalCustomizationFee += embroideryFee * qty;
+
+        preparedItems.push({
+          product_id: rawItem.productId ? String(rawItem.productId) : '',
+          blanket_size_id: rawItem.blanketSizeId ? String(rawItem.blanketSizeId) : '',
+          product_title: String(rawItem.productTitle || 'Memory Blanket').trim(),
+          size_label: String(rawItem.sizeLabel || 'Custom').trim(),
+          dimensions: String(rawItem.dimensions || 'Standard Keepsake').trim(),
+          quantity: qty,
+          unit_price: unitPrice,
+          customization_fee: embroideryFee,
+          line_total: lineTotal,
+        });
+      }
+
+      const deliveryCharge = Math.max(0, Number(rawDeliveryCharge ?? 0));
+      const discountAmount = Math.max(0, Number(rawDiscountAmount ?? 0));
+      const totalAmount = Math.max(0, subtotal + totalCustomizationFee + deliveryCharge - discountAmount);
+
+      const rawCodPct =
+        payment?.codAdvancePercent ??
+        (settings?.payment_instructions as Record<string, unknown> | null)?.cod_advance_percent;
+      const codAdvancePercent =
+        rawCodPct === undefined || rawCodPct === null || String(rawCodPct).trim() === ''
+          ? 25
+          : Math.max(0, Math.min(100, Math.round(Number(rawCodPct) || 0)));
+      const isCodAdvance = payment?.paymentMethod === 'Cash on Delivery' && codAdvancePercent > 0 && totalAmount > 0;
+      const codAdvanceAmount = isCodAdvance ? Math.round((totalAmount * codAdvancePercent) / 100) : 0;
+      const codRemainingAmount = Math.max(0, totalAmount - codAdvanceAmount);
+      const codAdvanceChannel = isCodAdvance ? String(payment?.codAdvanceChannel || 'bKash').trim() : '';
+
+      const orderCode = generateOrderCode();
+
+      const hasDesign =
+        customDesign &&
+        (customDesign.babyName ||
+          customDesign.babyDob ||
+          customDesign.preferredColor ||
+          customDesign.designPreference ||
+          customDesign.specialMessage ||
+          customDesign.clothesTypes ||
+          Number(customDesign.clothesCount || 0) > 0);
+
+      const mappedDesign = hasDesign
+        ? {
+            blanket_size_label: customDesign.blanketSizeLabel || preparedItems[0]?.size_label || 'Custom',
+            baby_name: String(customDesign.babyName || '').trim(),
+            baby_dob: String(customDesign.babyDob || '').trim(),
+            preferred_color: String(customDesign.preferredColor || '').trim(),
+            design_preference: String(customDesign.designPreference || '').trim(),
+            special_message: String(customDesign.specialMessage || '').trim(),
+            clothes_count: Math.max(0, Number(customDesign.clothesCount || 0)),
+            clothes_types: String(customDesign.clothesTypes || '').trim(),
+            reference_photo_path: '',
+            additional_instructions: String(customDesign.additionalInstructions || '').trim(),
+          }
+        : null;
+
+      const mappedPayment = payment?.paymentMethod
+        ? {
+            payment_method: String(payment.paymentMethod),
+            sender_number: String(payment.senderNumber || '').trim(),
+            transaction_id: String(payment.transactionId || '').trim(),
+            proof_path: '',
+          }
+        : null;
+
+      const { data, error } = await sb.rpc('create_guest_order_atomic', {
+        p_order_code: orderCode,
+        p_idempotency_key: null,
+        p_customer: {
+          full_name: String(customer.full_name).trim(),
+          phone: String(customer.phone).trim(),
+          alt_phone: customer.alt_phone ? String(customer.alt_phone).trim() : '',
+          email: trimmedEmail,
+          full_address: String(customer.full_address).trim(),
+          district: String(customer.district).trim(),
+          area: String(customer.area).trim(),
+          postal_code: customer.postal_code ? String(customer.postal_code).trim() : '',
+        },
+        p_items: preparedItems,
+        p_custom_design: mappedDesign,
+        p_payment: mappedPayment,
+        p_subtotal: subtotal,
+        p_customization_fee: totalCustomizationFee,
+        p_delivery_charge: deliveryCharge,
+        p_discount_amount: discountAmount,
+        p_total_amount: totalAmount,
+        p_currency: settings?.currency || 'BDT',
+        p_customer_notes: customerNotes ? String(customerNotes).trim() : null,
+        p_courier_instructions_ack: true,
+        p_terms_accepted: true,
+        p_coupon_id: null,
+      });
+
+      if (error) {
+        return res.status(400).json({ error: error.message });
+      }
+
+      const rpcResult = (data || {}) as { order_id?: string; order_code?: string };
+      const orderId = rpcResult.order_id;
+      const finalOrderCode = rpcResult.order_code || orderCode;
+      const currencyCode = settings?.currency || 'BDT';
+
+      const requestedPaymentStatus = ['Unpaid', 'Pending Verification', 'Verified'].includes(
+        String(payment?.paymentStatus)
+      )
+        ? String(payment.paymentStatus)
+        : mappedPayment?.transaction_id
+          ? 'Pending Verification'
+          : 'Unpaid';
+
+      const requestedOrderStatus = [
+        'Awaiting Clothes',
+        'Clothes Received',
+        'Ready for Production',
+      ].includes(String(initialOrderStatus))
+        ? String(initialOrderStatus)
+        : 'Awaiting Clothes';
+
+      if (orderId) {
+        const now = new Date().toISOString();
+
+        if (mappedPayment) {
+          const noteParts = [];
+          if (isCodAdvance) {
+            noteParts.push(
+              `COD Advance (${codAdvancePercent}% via ${codAdvanceChannel}): ${currencyCode} ${codAdvanceAmount} · Remaining Due: ${currencyCode} ${codRemainingAmount}`
+            );
+          }
+          if (payment?.adminNotes) {
+            noteParts.push(String(payment.adminNotes).trim());
+          }
+          await sb
+            .from('payments')
+            .update({
+              amount: isCodAdvance ? codAdvanceAmount : totalAmount,
+              status: requestedPaymentStatus,
+              admin_notes: noteParts.join(' · ') || null,
+              verified_by_admin_id: requestedPaymentStatus === 'Verified' ? req.adminRecord?.id || null : null,
+              verified_at: requestedPaymentStatus === 'Verified' ? now : null,
+            })
+            .eq('order_id', orderId);
+        }
+
+        const orderPatch: Record<string, unknown> = {
+          payment_status: requestedPaymentStatus,
+        };
+        if (requestedOrderStatus !== 'Awaiting Clothes') {
+          orderPatch.status = requestedOrderStatus;
+          await sb
+            .from('fabric_submissions')
+            .update({
+              status: requestedOrderStatus === 'Ready for Production' ? 'Accepted' : 'Clothes Received',
+              received_at: now,
+            })
+            .eq('order_id', orderId);
+        }
+
+        await sb.from('orders').update(orderPatch).eq('id', orderId);
+        await sb.from('order_status_history').insert({
+          order_id: orderId,
+          status: requestedOrderStatus,
+          note: `Quick Order entered manually by ${req.adminRecord?.full_name || 'Studio Admin'}`,
+          changed_by_admin_id: req.adminRecord?.id || null,
+        });
+      }
+
+      let emailSent = false;
+      if (sendEmail !== false && trimmedEmail) {
+        try {
+          const { data: emailCfg } = await sb
+            .from('email_settings')
+            .select('*')
+            .eq('setting_key', 'default')
+            .maybeSingle();
+
+          if (
+            emailCfg &&
+            emailCfg.is_enabled &&
+            emailCfg.smtp_host &&
+            emailCfg.smtp_user &&
+            emailCfg.smtp_pass
+          ) {
+            const reqOrigin = `${req.protocol}://${req.get('host')}`;
+            const websiteBaseUrl = sanitizeHttpUrl(
+              emailCfg.website_url || process.env.APP_URL || reqOrigin,
+              reqOrigin
+            );
+
+            const emailOutcome = await sendOrderConfirmationEmail(emailCfg as EmailConfigRecord, {
+              orderCode: finalOrderCode,
+              createdAtIso: new Date().toISOString(),
+              currency: currencyCode,
+              subtotal,
+              customizationFee: totalCustomizationFee,
+              deliveryCharge,
+              discountAmount,
+              totalAmount,
+              paymentMethod: mappedPayment?.payment_method || 'Pending Selection',
+              paymentStatus: requestedPaymentStatus,
+              codAdvancePercent: isCodAdvance ? codAdvancePercent : undefined,
+              codAdvanceAmount: isCodAdvance ? codAdvanceAmount : undefined,
+              codRemainingAmount: isCodAdvance ? codRemainingAmount : undefined,
+              codAdvanceChannel: isCodAdvance ? codAdvanceChannel : undefined,
+              customer: {
+                full_name: String(customer.full_name).trim(),
+                phone: String(customer.phone).trim(),
+                alt_phone: customer.alt_phone ? String(customer.alt_phone).trim() : '',
+                email: trimmedEmail,
+                full_address: String(customer.full_address).trim(),
+                district: String(customer.district).trim(),
+                area: String(customer.area).trim(),
+                postal_code: customer.postal_code ? String(customer.postal_code).trim() : '',
+              },
+              items: preparedItems,
+              customDesign: mappedDesign,
+              customerNotes: customerNotes ? String(customerNotes).trim() : '',
+              studio: {
+                brandName: settings?.brand_name || 'Baby Memory',
+                tagline: settings?.tagline || 'Every Stitch Holds a Memory.',
+                courierRecipient: settings?.courier_recipient_name || 'Baby Memory Atelier — Receiving Desk',
+                courierPhone: settings?.courier_phone || '',
+                courierAddress: settings?.courier_address || '',
+                courierInstructions: settings?.courier_instructions || '',
+                supportEmail: settings?.support_email || '',
+                whatsappNumber: settings?.whatsapp_number || '',
+              },
+              websiteBaseUrl,
+            });
+            emailSent = emailOutcome.sent;
+          }
+        } catch (mailErr) {
+          console.error('Quick Order confirmation email failed:', (mailErr as Error).message);
+        }
+      }
+
+      return res.json({
+        ok: true,
+        order_id: orderId,
+        order_code: finalOrderCode,
+        total_amount: totalAmount,
+        currency: currencyCode,
+        payment_status: requestedPaymentStatus,
+        order_status: requestedOrderStatus,
+        email_sent: emailSent,
+      });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
     }
   });
 
@@ -1225,6 +1657,228 @@ async function startServer() {
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.get('/api/admin/email-settings', requireAdmin, async (_req, res) => {
+    try {
+      const sb = getServiceSupabase();
+      const { data, error } = await sb
+        .from('email_settings')
+        .select('*')
+        .eq('setting_key', 'default')
+        .maybeSingle();
+
+      if (error) {
+        if (error.message?.includes('email_settings')) {
+          return res.json({
+            needsMigration: true,
+            settings: {
+              is_enabled: false,
+              smtp_host: 'smtp.gmail.com',
+              smtp_port: 587,
+              smtp_secure: false,
+              smtp_user: '',
+              smtp_pass: '',
+              has_smtp_pass: false,
+              from_name: 'Baby Memory',
+              from_email: '',
+              reply_to_email: '',
+              website_url: '',
+            },
+          });
+        }
+        return res.status(400).json({ error: error.message });
+      }
+
+      if (!data) {
+        return res.json({
+          needsMigration: false,
+          settings: {
+            is_enabled: false,
+            smtp_host: 'smtp.gmail.com',
+            smtp_port: 587,
+            smtp_secure: false,
+            smtp_user: '',
+            smtp_pass: '',
+            has_smtp_pass: false,
+            from_name: 'Baby Memory',
+            from_email: '',
+            reply_to_email: '',
+            website_url: '',
+          },
+        });
+      }
+
+      return res.json({
+        needsMigration: false,
+        settings: {
+          is_enabled: Boolean(data.is_enabled),
+          smtp_host: data.smtp_host || 'smtp.gmail.com',
+          smtp_port: Number(data.smtp_port || 587),
+          smtp_secure: Boolean(data.smtp_secure),
+          smtp_user: data.smtp_user || '',
+          smtp_pass: '',
+          has_smtp_pass: Boolean(data.smtp_pass),
+          from_name: data.from_name || 'Baby Memory',
+          from_email: data.from_email || '',
+          reply_to_email: data.reply_to_email || '',
+          website_url: data.website_url || '',
+        },
+      });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.put('/api/admin/email-settings', requireAdmin, async (req, res) => {
+    try {
+      const sb = getServiceSupabase();
+      const body = req.body || {};
+      const smtpPort = Number(body.smtp_port || 587);
+      if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+        return res.status(400).json({ error: 'SMTP Port must be between 1 and 65535.' });
+      }
+
+      const { data: existing } = await sb
+        .from('email_settings')
+        .select('smtp_pass')
+        .eq('setting_key', 'default')
+        .maybeSingle();
+
+      const nextPass = body.clear_smtp_pass
+        ? ''
+        : typeof body.smtp_pass === 'string' && body.smtp_pass.trim().length > 0
+          ? body.smtp_pass
+          : existing?.smtp_pass || '';
+
+      const record = {
+        setting_key: 'default',
+        is_enabled: Boolean(body.is_enabled),
+        smtp_host: String(body.smtp_host || 'smtp.gmail.com').trim(),
+        smtp_port: smtpPort,
+        smtp_secure: Boolean(body.smtp_secure),
+        smtp_user: String(body.smtp_user || '').trim(),
+        smtp_pass: nextPass,
+        from_name: String(body.from_name || 'Baby Memory').trim(),
+        from_email: String(body.from_email || '').trim(),
+        reply_to_email: String(body.reply_to_email || '').trim(),
+        website_url: body.website_url ? sanitizeHttpUrl(String(body.website_url), '') : '',
+      };
+
+      const { error } = await sb
+        .from('email_settings')
+        .upsert(record, { onConflict: 'setting_key' });
+
+      if (error) return res.status(400).json({ error: error.message });
+
+      return res.json({
+        ok: true,
+        has_smtp_pass: Boolean(nextPass),
+      });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/admin/email-settings/test', requireAdmin, async (req, res) => {
+    try {
+      const sb = getServiceSupabase();
+      const { testEmail, settings: draft } = req.body || {};
+      const targetEmail = String(testEmail || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid recipient email for the test.' });
+      }
+
+      const [{ data: savedEmail }, { data: site }] = await Promise.all([
+        sb.from('email_settings').select('*').eq('setting_key', 'default').maybeSingle(),
+        sb.from('site_settings').select('*').eq('setting_key', 'default').maybeSingle(),
+      ]);
+
+      const merged: EmailConfigRecord = {
+        is_enabled: true,
+        smtp_host: String(draft?.smtp_host || savedEmail?.smtp_host || '').trim(),
+        smtp_port: Number(draft?.smtp_port || savedEmail?.smtp_port || 587),
+        smtp_secure: Boolean(draft?.smtp_secure ?? savedEmail?.smtp_secure ?? false),
+        smtp_user: String(draft?.smtp_user || savedEmail?.smtp_user || '').trim(),
+        smtp_pass:
+          typeof draft?.smtp_pass === 'string' && draft.smtp_pass.trim().length > 0
+            ? draft.smtp_pass
+            : savedEmail?.smtp_pass || '',
+        from_name: String(draft?.from_name || savedEmail?.from_name || site?.brand_name || 'Baby Memory').trim(),
+        from_email: String(draft?.from_email || savedEmail?.from_email || draft?.smtp_user || savedEmail?.smtp_user || '').trim(),
+        reply_to_email: String(draft?.reply_to_email || savedEmail?.reply_to_email || '').trim(),
+        website_url: String(draft?.website_url || savedEmail?.website_url || '').trim(),
+      };
+
+      if (!merged.smtp_host || !merged.smtp_user || !merged.smtp_pass) {
+        return res.status(400).json({
+          error: 'Please fill in SMTP Host, SMTP Username/Email, and SMTP Password / App Password first.',
+        });
+      }
+
+      const reqOrigin = `${req.protocol}://${req.get('host')}`;
+      const websiteBaseUrl = sanitizeHttpUrl(
+        merged.website_url || process.env.APP_URL || reqOrigin,
+        reqOrigin
+      );
+
+      await sendOrderConfirmationEmail(merged, {
+        orderCode: 'BM-SAMPLE1',
+        createdAtIso: new Date().toISOString(),
+        currency: site?.currency || 'BDT',
+        subtotal: 4500,
+        customizationFee: 500,
+        deliveryCharge: Number(site?.delivery_charge_inside || 120),
+        discountAmount: 0,
+        totalAmount: 5000 + Number(site?.delivery_charge_inside || 120),
+        paymentMethod: 'bKash',
+        paymentStatus: 'Pending Verification',
+        customer: {
+          full_name: 'Sample Parent',
+          phone: '+880 1700-000000',
+          email: targetEmail,
+          full_address: 'House 24, Road 11, Banani',
+          district: 'Dhaka',
+          area: 'Banani',
+          postal_code: '1213',
+        },
+        items: [
+          {
+            product_title: 'The Embroidered Keepsake Quilt',
+            size_label: 'Medium',
+            dimensions: '45 x 55 in (Toddler Bed)',
+            quantity: 1,
+            unit_price: 4500,
+            customization_fee: 500,
+            line_total: 5000,
+          },
+        ],
+        customDesign: {
+          blanket_size_label: 'Medium',
+          baby_name: 'Arya',
+          preferred_color: 'Blush Pink & Ivory',
+          design_preference: 'Classic Grid Patchwork',
+          special_message: 'Made with love from your first year',
+          clothes_count: 16,
+          clothes_types: 'Cotton onesies, sleepers & newborn cap',
+        },
+        studio: {
+          brandName: site?.brand_name || 'Baby Memory',
+          tagline: site?.tagline || 'Every Stitch Holds a Memory.',
+          courierRecipient: site?.courier_recipient_name || 'Baby Memory Atelier — Receiving Desk',
+          courierPhone: site?.courier_phone || '',
+          courierAddress: site?.courier_address || '',
+          courierInstructions: site?.courier_instructions || '',
+          supportEmail: site?.support_email || '',
+          whatsappNumber: site?.whatsapp_number || '',
+        },
+        websiteBaseUrl,
+      });
+
+      return res.json({ ok: true, message: `Test order confirmation email sent to ${targetEmail}` });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
     }
   });
 
