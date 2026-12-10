@@ -43,8 +43,8 @@ export function TrackOrderPage({
     if (!health.configured) {
       setError(
         lang === 'bn'
-          ? 'লাইভ অর্ডার ট্র্যাক করতে সুপাবেজ ডাটাবেজ ক্রেডেনশিয়াল প্রয়োজন।'
-          : 'Supabase database credentials are required to look up live orders.'
+          ? 'লাইভ অর্ডার ট্র্যাকিং সাময়িকভাবে বন্ধ আছে। সাহায্যের জন্য আমাদের স্টুডিওতে যোগাযোগ করুন।'
+          : 'Live order tracking is temporarily unavailable. Please contact our studio for an update.'
       );
       return;
     }

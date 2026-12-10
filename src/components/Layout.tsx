@@ -6,7 +6,6 @@ import {
   MessageCircle,
   Facebook,
   Send,
-  AlertCircle,
   Check,
   Globe,
 } from 'lucide-react';
@@ -34,7 +33,6 @@ export function Layout({
 }: LayoutProps) {
   const { lang, setLang, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterState, setNewsletterState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [newsletterMessage, setNewsletterMessage] = useState('');
@@ -89,28 +87,6 @@ export function Layout({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFF8FA] text-[#3C3035]">
-      {!health.configured && !bannerDismissed && currentRoute !== 'setup' && (
-        <div className="no-print bg-[#F7DDE5] border-b border-[#F0DDE3] text-[#3C3035] px-4 py-2 text-xs flex items-center justify-center gap-3">
-          <AlertCircle className="w-3.5 h-3.5 text-[#C97891] shrink-0" />
-          <span className="truncate">{t.setupNotice}</span>
-          <button
-            type="button"
-            onClick={() => handleNavClick('setup')}
-            className="font-semibold text-[#C97891] underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {t.setupGuideBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => setBannerDismissed(true)}
-            aria-label="Dismiss notice"
-            className="text-[#8D7C83] hover:text-[#3C3035] p-0.5 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* Three-Zone Top Bar */}
       <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#F0DDE3]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-18 flex items-center justify-between gap-8">
@@ -410,9 +386,6 @@ export function Layout({
             </button>
             <button type="button" onClick={() => handleNavClick('terms')} className="hover:text-[#3C3035] cursor-pointer">
               {t.nav.terms}
-            </button>
-            <button type="button" onClick={() => handleNavClick('setup')} className="hover:text-[#3C3035] cursor-pointer">
-              {t.nav.setup}
             </button>
             <button type="button" onClick={() => handleNavClick('admin')} className="hover:text-[#C97891] font-medium cursor-pointer">
               {t.nav.admin}

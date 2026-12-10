@@ -206,7 +206,7 @@ async function startServer() {
   // Validate coupon preview
   app.post('/api/coupons/validate', async (req, res) => {
     if (!isSupabaseReady()) {
-      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Supabase not configured.' });
+      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Coupon validation is temporarily unavailable.' });
     }
     try {
       const code = String(req.body?.code || '').trim().toUpperCase();
@@ -250,7 +250,7 @@ async function startServer() {
   // Private Bucket Upload: Customer reference clothing photo
   app.post('/api/uploads/customer-reference', upload.single('file'), async (req, res) => {
     if (!isSupabaseReady()) {
-      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Supabase not configured.' });
+      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Photo uploads are temporarily unavailable.' });
     }
     if (!req.file) {
       return res.status(400).json({ error: 'Image file is required.' });
@@ -281,7 +281,7 @@ async function startServer() {
   // Private Bucket Upload: Manual payment proof screenshot
   app.post('/api/uploads/payment-proof', upload.single('file'), async (req, res) => {
     if (!isSupabaseReady()) {
-      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Supabase not configured.' });
+      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Payment proof uploads are temporarily unavailable.' });
     }
     if (!req.file) {
       return res.status(400).json({ error: 'Payment proof image is required.' });
@@ -314,7 +314,7 @@ async function startServer() {
     if (!isSupabaseReady()) {
       return res.status(503).json({
         code: 'SUPABASE_NOT_CONFIGURED',
-        error: 'Supabase database credentials are required before placing a live order.',
+        error: 'Online checkout is temporarily unavailable. Please contact our studio.',
       });
     }
 
@@ -491,7 +491,7 @@ async function startServer() {
     if (!isSupabaseReady()) {
       return res.status(503).json({
         code: 'SUPABASE_NOT_CONFIGURED',
-        error: 'Supabase is not configured yet.',
+        error: 'Live order tracking is temporarily unavailable.',
       });
     }
 
@@ -554,7 +554,7 @@ async function startServer() {
   // Guest Courier Tracking Submission (for mailing baby clothes)
   app.post('/api/orders/submit-courier', async (req, res) => {
     if (!isSupabaseReady()) {
-      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Supabase not configured.' });
+      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Courier submission is temporarily unavailable.' });
     }
 
     try {
@@ -621,7 +621,7 @@ async function startServer() {
   // Guest Manual Payment Submission
   app.post('/api/orders/submit-payment', async (req, res) => {
     if (!isSupabaseReady()) {
-      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Supabase not configured.' });
+      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Payment submission is temporarily unavailable.' });
     }
 
     try {
@@ -663,7 +663,7 @@ async function startServer() {
   // Newsletter signup
   app.post('/api/newsletter', async (req, res) => {
     if (!isSupabaseReady()) {
-      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Supabase not configured.' });
+      return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Newsletter signup is temporarily unavailable.' });
     }
     try {
       const email = String(req.body?.email || '').trim().toLowerCase();

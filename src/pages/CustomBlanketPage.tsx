@@ -85,8 +85,8 @@ export function CustomBlanketPage({
     if (!health.configured) {
       setUploadError(
         lang === 'bn'
-          ? 'ছবি আপলোডের জন্য সুপাবেজ স্টোরেজ সংযুক্ত থাকা প্রয়োজন।'
-          : 'Supabase Storage is required for uploading reference photos. Open Setup Guide to connect.'
+          ? 'ছবি আপলোড সেবাটি সাময়িকভাবে বন্ধ আছে। আপনি চাইলে হোয়াটসঅ্যাপে ছবি পাঠাতে পারেন।'
+          : 'Reference photo uploads are temporarily unavailable. You may share photos with our studio on WhatsApp after ordering.'
       );
       return;
     }

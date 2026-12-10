@@ -359,7 +359,7 @@ export function CheckoutPage({
     setCouponMessage('');
     if (!couponCode.trim()) return;
     if (!health.configured) {
-      setCouponMessage(lang === 'bn' ? 'কুপন যাচাই করতে সুপাবেজ সংযুক্ত করুন।' : 'Connect Supabase first to validate coupons.');
+      setCouponMessage(lang === 'bn' ? 'এই মুহূর্তে কুপন যাচাই করা যাচ্ছে না।' : 'Coupon validation is temporarily unavailable.');
       return;
     }
     try {
@@ -383,7 +383,7 @@ export function CheckoutPage({
     if (!file) return;
     setError('');
     if (!health.configured) {
-      setError(lang === 'bn' ? 'পেমেন্ট স্ক্রিনশট আপলোডের জন্য সুপাবেজ স্টোরেজ প্রয়োজন।' : 'Supabase Storage is required to upload payment screenshots.');
+      setError(lang === 'bn' ? 'স্ক্রিনশট আপলোড সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে ট্রানজেকশন আইডি লিখুন।' : 'Screenshot upload is temporarily unavailable. Please enter your Transaction ID instead.');
       return;
     }
     setUploadingProof(true);
@@ -507,7 +507,7 @@ export function CheckoutPage({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('setup')}
+            onClick={() => onNavigate('contact')}
             className="px-5 py-2.5 rounded-full bg-[#3C3035] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {t.cartCheckout.openSetup}
