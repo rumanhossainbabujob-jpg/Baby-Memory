@@ -264,15 +264,130 @@ export default function App() {
         if (Array.isArray(storeRes.reviews) && storeRes.reviews.length > 0) setReviews(storeRes.reviews);
         if (storeRes.settings) {
           setSettings({ ...DEFAULT_SITE_SETTINGS, ...storeRes.settings });
-          if (storeRes.settings.seo_title) {
-            document.title = storeRes.settings.seo_title;
-          }
         }
       }
     } catch {
       // Fallback to showcase structure with honest unconfigured banner
     }
   }, []);
+
+  useEffect(() => {
+    const origin = window.location.origin;
+    const canonicalUrl = `${origin}${window.location.pathname}`;
+    const defaultDesc =
+      settings.seo_description ||
+      "Turn your baby's precious outfits into a handmade heirloom memory blanket. Custom quilts stitched from real baby clothes with delivery across Bangladesh.";
+    const homeTitle = settings.seo_title || 'Baby Memory — Handmade Keepsake Blankets & Quilts';
+    const noIndexRoutes = new Set<PageRoute>([
+      'cart',
+      'checkout',
+      'confirmation',
+      'account',
+      'order-history',
+      'admin',
+      'admin-quick-order',
+      'setup',
+    ]);
+
+    const routeMetaMap: Record<PageRoute, { title: string; description: string }> = {
+      home: { title: homeTitle, description: defaultDesc },
+      shop: {
+        title: 'Shop Memory Blankets — Baby Memory',
+        description: 'Browse handmade baby memory blankets and quilted keepsakes in Small, Medium, Large, and Extra Large sizes.',
+      },
+      product: {
+        title: `${selectedProduct?.title || 'Memory Blanket'} — Baby Memory`,
+        description: selectedProduct?.subtitle || defaultDesc,
+      },
+      custom: {
+        title: 'Design Custom Memory Blanket — Baby Memory',
+        description: 'Customize colors, layout, and name embroidery for a bespoke quilt sewn from your baby’s clothes.',
+      },
+      'how-it-works': {
+        title: 'How Baby Memory Works — 10-Step Studio Process',
+        description: 'Learn how we receive your baby’s outfits, inspect fabrics, hand-quilt your keepsake, and deliver it safely.',
+      },
+      'fabric-guide': {
+        title: 'Baby Clothes Packing & Fabric Guide — Baby Memory',
+        description: 'Find out which baby clothes work best for memory blankets and how to pack your courier parcel safely.',
+      },
+      gallery: {
+        title: 'Before & After Blanket Gallery — Baby Memory',
+        description: 'See real transformations from newborn onesies and rompers into heirloom keepsake blankets.',
+      },
+      about: {
+        title: 'About Baby Memory Atelier',
+        description: 'Discover the artisan craftsmanship behind Baby Memory keepsake quilts.',
+      },
+      contact: {
+        title: 'Contact Baby Memory Studio',
+        description: 'Reach Baby Memory studio support via WhatsApp, Messenger, email, or our receiving desk.',
+      },
+      faq: {
+        title: 'Frequently Asked Questions — Baby Memory',
+        description: 'Answers about outfit requirements, washing, custom embroidery, payment verification, and delivery.',
+      },
+      'track-order': {
+        title: 'Track Your Memory Blanket Order — Baby Memory',
+        description: 'Track your parcel receipt, crafting stage, and courier dispatch live with your Order ID and phone number.',
+      },
+      coupons: {
+        title: 'Coupon Rewards & Tasks — Baby Memory',
+        description: 'Complete daily, weekly, and monthly keepsake tasks to unlock personal discount coupons.',
+      },
+      privacy: { title: 'Privacy Policy — Baby Memory', description: defaultDesc },
+      terms: { title: 'Terms & Conditions — Baby Memory', description: defaultDesc },
+      cart: { title: 'Shopping Bag — Baby Memory', description: defaultDesc },
+      checkout: { title: 'Checkout — Baby Memory', description: defaultDesc },
+      confirmation: { title: 'Order Confirmed — Baby Memory', description: defaultDesc },
+      account: { title: 'Member Account — Baby Memory', description: defaultDesc },
+      'order-history': { title: 'Order History — Baby Memory', description: defaultDesc },
+      admin: { title: 'Studio Admin — Baby Memory', description: defaultDesc },
+      'admin-quick-order': { title: 'Studio Quick Order — Baby Memory', description: defaultDesc },
+      setup: { title: 'Setup Guide — Baby Memory', description: defaultDesc },
+    };
+
+    const meta = routeMetaMap[route] || routeMetaMap.home;
+    const isPrivate = noIndexRoutes.has(route);
+    const fallbackOgImg = `${origin}/src/assets/images/hero_memory_blanket_1796405723790.jpg`;
+    const productImg =
+      route === 'product'
+        ? selectedProduct?.product_images?.find((i) => i.is_primary)?.image_url ||
+          selectedProduct?.product_images?.[0]?.image_url ||
+          fallbackOgImg
+        : fallbackOgImg;
+    const absoluteOgImg = productImg.startsWith('http') ? productImg : `${origin}${productImg.startsWith('/') ? '' : '/'}${productImg}`;
+
+    document.title = meta.title;
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', canonicalUrl);
+
+    upsertMeta('name', 'description', meta.description);
+    upsertMeta('name', 'robots', isPrivate ? 'noindex, nofollow' : 'index, follow, max-image-preview:large');
+    upsertMeta('property', 'og:url', canonicalUrl);
+    upsertMeta('property', 'og:title', meta.title);
+    upsertMeta('property', 'og:description', meta.description);
+    upsertMeta('property', 'og:image', absoluteOgImg);
+    upsertMeta('name', 'twitter:title', meta.title);
+    upsertMeta('name', 'twitter:description', meta.description);
+    upsertMeta('name', 'twitter:image', absoluteOgImg);
+  }, [route, settings, selectedProduct]);
 
   useEffect(() => {
     loadStorefront();

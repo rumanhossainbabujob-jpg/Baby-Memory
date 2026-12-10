@@ -299,9 +299,75 @@ async function requireAdmin(req: AdminRequest, res: Response, next: NextFunction
   }
 }
 
+function resolvePublicBaseUrl(req: Request): string {
+  const envUrl = sanitizeHttpUrl(process.env.APP_URL || '');
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+  const proto = req.protocol || 'https';
+  const host = req.get('host') || 'localhost:3000';
+  return `${proto}://${host}`.replace(/\/+$/, '');
+}
+
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '2mb' }));
+
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    res.type('text/plain').send(
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        'Disallow: /setup',
+        'Disallow: /checkout',
+        'Disallow: /cart',
+        'Disallow: /account',
+        'Disallow: /order-history',
+        '',
+        `Sitemap: ${baseUrl}/sitemap.xml`,
+      ].join('\n')
+    );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const lastMod = new Date().toISOString().split('T')[0];
+    const publicPaths = [
+      { path: '/', changefreq: 'weekly', priority: '1.0' },
+      { path: '/shop', changefreq: 'weekly', priority: '0.9' },
+      { path: '/custom-blanket', changefreq: 'weekly', priority: '0.9' },
+      { path: '/how-it-works', changefreq: 'monthly', priority: '0.8' },
+      { path: '/fabric-guide', changefreq: 'monthly', priority: '0.8' },
+      { path: '/gallery', changefreq: 'weekly', priority: '0.8' },
+      { path: '/about', changefreq: 'monthly', priority: '0.7' },
+      { path: '/faq', changefreq: 'monthly', priority: '0.7' },
+      { path: '/contact', changefreq: 'monthly', priority: '0.7' },
+      { path: '/coupons', changefreq: 'daily', priority: '0.7' },
+      { path: '/track-order', changefreq: 'monthly', priority: '0.6' },
+      { path: '/privacy-policy', changefreq: 'yearly', priority: '0.3' },
+      { path: '/terms-and-conditions', changefreq: 'yearly', priority: '0.3' },
+    ];
+
+    const xmlSafe = (val: string) =>
+      val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const entries = publicPaths
+      .map(
+        (item) => `  <url>
+    <loc>${xmlSafe(`${baseUrl}${item.path}`)}</loc>
+    <lastmod>${lastMod}</lastmod>
+    <changefreq>${item.changefreq}</changefreq>
+    <priority>${item.priority}</priority>
+  </url>`
+      )
+      .join('\n');
+
+    res.type('application/xml').send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>`
+    );
+  });
 
   // Health & configuration status
   app.get('/api/health', (_req, res) => {
@@ -2700,9 +2766,28 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      const indexPath = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexPath)) {
+        return res.status(404).send('App build not found.');
+      }
+      const baseUrl = resolvePublicBaseUrl(req);
+      const safePath = (req.path || '/').replace(/["'<>\\]/g, '');
+      const canonical = `${baseUrl}${safePath === '/' ? '/' : safePath.replace(/\/+$/, '')}`;
+      const gscToken = String(process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+
+      const tags: string[] = [
+        `<link rel="canonical" href="${canonical}" />`,
+        `<meta property="og:url" content="${canonical}" />`,
+      ];
+      if (gscToken && /^[A-Za-z0-9_-]{8,120}$/.test(gscToken)) {
+        tags.push(`<meta name="google-site-verification" content="${gscToken}" />`);
+      }
+
+      const html = fs.readFileSync(indexPath, 'utf8');
+      const injected = html.replace('</head>', `  ${tags.join('\n  ')}\n  </head>`);
+      return res.type('text/html').send(injected);
     });
   }
 
