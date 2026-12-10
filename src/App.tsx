@@ -46,6 +46,7 @@ import { SetupGuidePage } from './pages/SetupGuidePage';
 import { AccountPage } from './pages/AccountPage';
 import { CouponsPage } from './pages/CouponsPage';
 import { getBrowserSupabase } from './lib/supabase';
+import { loadLocalAvatar } from './lib/localAvatar';
 
 const PATH_TO_ROUTE: Record<string, PageRoute> = {
   '/': 'home',
@@ -134,6 +135,7 @@ export default function App() {
   const [accessToken, setAccessToken] = useState('');
   const [memberUser, setMemberUser] = useState<{ id: string; email: string; fullName?: string } | null>(null);
   const [memberProfile, setMemberProfile] = useState<UserProfile | null>(null);
+  const [memberAvatarUrl, setMemberAvatarUrl] = useState('');
   const [memberCoupons, setMemberCoupons] = useState<UserCouponItem[]>([]);
   const [preselectedCouponCode, setPreselectedCouponCode] = useState('');
   const [exploredShop, setExploredShop] = useState(() => {
@@ -223,6 +225,10 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    setMemberAvatarUrl(loadLocalAvatar(memberUser?.id));
+  }, [memberUser?.id]);
+
   const handleMemberSignOut = useCallback(async () => {
     const sb = getBrowserSupabase();
     if (sb) {
@@ -231,6 +237,7 @@ export default function App() {
     setAccessToken('');
     setMemberUser(null);
     setMemberProfile(null);
+    setMemberAvatarUrl('');
     setMemberCoupons([]);
     setPreselectedCouponCode('');
     if (route === 'account' || route === 'order-history') {
@@ -324,6 +331,7 @@ export default function App() {
         settings={settings}
         health={health}
         memberUser={memberUser}
+        memberAvatarUrl={memberAvatarUrl}
         onMemberSignOut={handleMemberSignOut}
       >
         {route === 'home' && (
@@ -450,6 +458,8 @@ export default function App() {
             settings={settings}
             accessToken={accessToken}
             memberUser={memberUser}
+            avatarUrl={memberAvatarUrl}
+            onAvatarChange={setMemberAvatarUrl}
             onAuthChanged={refreshMemberSession}
             onProfileUpdated={setMemberProfile}
             onNavigate={navigate}

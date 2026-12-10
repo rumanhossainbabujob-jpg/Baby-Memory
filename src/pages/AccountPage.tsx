@@ -10,6 +10,8 @@ import {
   Link2,
   Upload,
   RefreshCw,
+  Camera,
+  Trash2,
 } from 'lucide-react';
 import type {
   HealthStatus,
@@ -21,6 +23,12 @@ import type {
 } from '../types';
 import { ORDER_TIMELINE_STEPS, formatMoney } from '../data/editorialDefaults';
 import { getBrowserSupabase } from '../lib/supabase';
+import {
+  clearLocalAvatar,
+  getNameInitial,
+  resizeImageToAvatarDataUrl,
+  saveLocalAvatar,
+} from '../lib/localAvatar';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export function AccountPage({
@@ -29,6 +37,8 @@ export function AccountPage({
   settings,
   accessToken,
   memberUser,
+  avatarUrl = '',
+  onAvatarChange,
   onAuthChanged,
   onProfileUpdated,
   onNavigate,
@@ -38,6 +48,8 @@ export function AccountPage({
   settings: SiteSettings;
   accessToken: string;
   memberUser: { id: string; email: string; fullName?: string } | null;
+  avatarUrl?: string;
+  onAvatarChange?: (url: string) => void;
   onAuthChanged: () => Promise<void>;
   onProfileUpdated: (profile: UserProfile | null) => void;
   onNavigate: (route: PageRoute) => void;
@@ -87,6 +99,11 @@ export function AccountPage({
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState('');
   const [passwordErr, setPasswordErr] = useState('');
+
+  // Browser-local profile photo upload state
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState('');
+  const [avatarErr, setAvatarErr] = useState('');
 
   // Link guest order form
   const [linkOrderCode, setLinkOrderCode] = useState('');
@@ -259,6 +276,41 @@ export function AccountPage({
     } finally {
       setPasswordSaving(false);
     }
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !memberUser?.id) return;
+    setAvatarErr('');
+    setAvatarMsg('');
+    setAvatarBusy(true);
+    try {
+      const dataUrl = await resizeImageToAvatarDataUrl(file);
+      saveLocalAvatar(memberUser.id, dataUrl);
+      onAvatarChange?.(dataUrl);
+      setAvatarMsg(
+        lang === 'bn'
+          ? 'প্রোফাইল ছবি শুধুমাত্র আপনার ব্রাউজারে সংরক্ষিত হয়েছে।'
+          : 'Profile photo saved in this browser only.'
+      );
+    } catch (err) {
+      setAvatarErr((err as Error).message);
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    if (!memberUser?.id) return;
+    clearLocalAvatar(memberUser.id);
+    onAvatarChange?.('');
+    setAvatarErr('');
+    setAvatarMsg(
+      lang === 'bn'
+        ? 'ছবি মুছে ফেলা হয়েছে। নামের প্রথম অক্ষরের অ্যাভাটার ফিরে এসেছে।'
+        : 'Photo removed. Using automatic initial avatar.'
+    );
   };
 
   const handleLinkOrder = async (e: React.FormEvent) => {
@@ -518,20 +570,35 @@ export function AccountPage({
     );
   }
 
+  const memberInitial = getNameInitial(profile.full_name || memberUser.fullName, memberUser.email);
+
   // SIGNED IN MEMBER PORTAL: Order History + Live Tracking & Profile
   return (
     <div className="max-w-6xl mx-auto px-6 sm:px-8 py-12 sm:py-16 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#F0DDE3]">
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold text-[#C97891]">{t.account.kicker}</p>
-          <h1 className="font-display text-4xl font-semibold text-[#3C3035]">
-            {profile.full_name || memberUser.fullName || memberUser.email}
-          </h1>
-          <p className="text-xs text-[#5E4F56]">
-            {memberUser.email}
-            {profile.phone ? ` · ${profile.phone}` : ''}
-            {` · ${orders.length} ${lang === 'bn' ? 'টি অর্ডার' : orders.length === 1 ? 'order' : 'orders'}`}
-          </p>
+        <div className="flex items-center gap-4">
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={profile.full_name || memberUser.fullName || 'Avatar'}
+              className="w-14 h-14 rounded-full object-cover border-2 border-[#E8A6B7] shrink-0"
+            />
+          ) : (
+            <span className="w-14 h-14 rounded-full bg-[#3C3035] text-white font-display text-2xl font-semibold flex items-center justify-center shrink-0">
+              {memberInitial}
+            </span>
+          )}
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#C97891]">{t.account.kicker}</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#3C3035]">
+              {profile.full_name || memberUser.fullName || memberUser.email}
+            </h1>
+            <p className="text-xs text-[#5E4F56]">
+              {memberUser.email}
+              {profile.phone ? ` · ${profile.phone}` : ''}
+              {` · ${orders.length} ${lang === 'bn' ? 'টি অর্ডার' : orders.length === 1 ? 'order' : 'orders'}`}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -701,6 +768,74 @@ export function AccountPage({
       {/* PROFILE SETTINGS SECTION */}
       {section === 'profile' && (
         <div className="space-y-6 max-w-3xl">
+          {/* Browser-Local Profile Avatar Card */}
+          <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={profile.full_name || memberUser.fullName || 'Avatar'}
+                    className="w-16 h-16 rounded-full object-cover border-2 border-[#E8A6B7] shrink-0"
+                  />
+                ) : (
+                  <span className="w-16 h-16 rounded-full bg-[#3C3035] text-white font-display text-2xl font-semibold flex items-center justify-center shrink-0">
+                    {memberInitial}
+                  </span>
+                )}
+                <div className="space-y-1">
+                  <h2 className="font-display text-2xl font-semibold text-[#3C3035]">
+                    {lang === 'bn' ? 'প্রোফাইল ছবি ও অ্যাভাটার' : 'Profile Avatar'}
+                  </h2>
+                  <p className="text-xs text-[#5E4F56] leading-relaxed max-w-md">
+                    {lang === 'bn'
+                      ? 'নামের প্রথম অক্ষর দিয়ে স্বয়ংক্রিয় অ্যাভাটার তৈরি হয়। চাইলে প্রোফাইল ছবি আপলোড করতে পারেন, যা শুধুমাত্র আপনার এই ব্রাউজারেই সংরক্ষিত থাকবে।'
+                      : "Your default avatar automatically uses your name's first letter. Any uploaded picture is saved only in this browser."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <label className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F7DDE5] hover:bg-[#E8A6B7] text-[#3C3035] text-xs font-semibold cursor-pointer whitespace-nowrap">
+                  <Camera className="w-3.5 h-3.5 text-[#C97891]" />
+                  <span>
+                    {avatarBusy
+                      ? lang === 'bn'
+                        ? 'প্রসেস হচ্ছে...'
+                        : 'Saving...'
+                      : lang === 'bn'
+                        ? 'ছবি আপলোড করুন'
+                        : 'Upload Photo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleAvatarUpload}
+                    disabled={avatarBusy}
+                    className="hidden"
+                  />
+                </label>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-[#F0DDE3] hover:border-[#C97891] text-[#5E4F56] hover:text-[#3C3035] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{lang === 'bn' ? 'ছবি সরান' : 'Remove'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {avatarMsg && (
+              <p className="text-xs font-medium text-[#3C3035]">{avatarMsg}</p>
+            )}
+            {avatarErr && (
+              <p className="text-xs font-medium text-[#C97891]">{avatarErr}</p>
+            )}
+          </div>
+
           <form
             onSubmit={handleSaveProfile}
             className="bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-5"

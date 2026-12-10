@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { HealthStatus, PageRoute, SiteSettings } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
+import { getNameInitial } from '../lib/localAvatar';
 
 interface LayoutProps {
   children: ReactNode;
@@ -26,6 +27,7 @@ interface LayoutProps {
   settings: SiteSettings;
   health: HealthStatus;
   memberUser?: { email: string; fullName?: string } | null;
+  memberAvatarUrl?: string;
   onMemberSignOut?: () => void;
 }
 
@@ -38,6 +40,7 @@ export function Layout({
   settings,
   health,
   memberUser,
+  memberAvatarUrl,
   onMemberSignOut,
 }: LayoutProps) {
   const { lang, setLang, t } = useLanguage();
@@ -116,6 +119,7 @@ export function Layout({
   const brandDisplay = lang === 'bn' ? t.brandName : settings.brand_name || t.brandName;
   const taglineDisplay = lang === 'bn' ? t.tagline : settings.tagline || t.tagline;
   const memberFirstName = memberUser?.fullName?.trim().split(' ')[0] || memberUser?.email?.split('@')[0] || '';
+  const memberInitial = getNameInitial(memberUser?.fullName, memberUser?.email);
   const isAccountRoute = currentRoute === 'account' || currentRoute === 'order-history';
 
   return (
@@ -212,32 +216,74 @@ export function Layout({
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div ref={accountMenuRef} className="relative hidden sm:block">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenCartDrawer}
+              className="inline-flex items-center gap-2 bg-[#F7DDE5] hover:bg-[#E8A6B7] text-[#3C3035] font-medium text-sm px-3.5 sm:px-4 py-2.5 rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4 text-[#C97891]" />
+              <span className="hidden xs:inline sm:inline">{t.nav.bag}</span>
+              <span className="font-mono tabular-nums text-xs font-semibold">({cartCount})</span>
+            </button>
+
+            <div ref={accountMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setAccountMenuOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                aria-label={memberUser ? `${memberFirstName} account menu` : t.nav.signIn}
+                className={`inline-flex items-center gap-1.5 text-sm font-medium rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  memberUser ? 'p-1 pr-2.5' : 'p-1 pr-2.5 sm:pr-3'
+                } ${
                   isAccountRoute
                     ? 'bg-[#FFF8FA] border-[#C97891] text-[#3C3035] font-semibold'
-                    : 'bg-white border-[#F0DDE3] text-[#5E4F56] hover:text-[#3C3035] hover:border-[#E8A6B7]'
+                    : 'bg-white border-[#F0DDE3] text-[#3C3035] hover:border-[#E8A6B7]'
                 }`}
               >
-                <User className="w-4 h-4 text-[#C97891]" />
-                <span className="max-w-[110px] truncate">
+                {memberUser ? (
+                  memberAvatarUrl ? (
+                    <img
+                      src={memberAvatarUrl}
+                      alt={memberFirstName}
+                      className="w-8 h-8 rounded-full object-cover border border-[#E8A6B7]"
+                    />
+                  ) : (
+                    <span className="w-8 h-8 rounded-full bg-[#3C3035] text-white text-xs font-semibold flex items-center justify-center">
+                      {memberInitial}
+                    </span>
+                  )
+                ) : (
+                  <span className="w-8 h-8 rounded-full bg-[#FFF8FA] border border-[#F0DDE3] text-[#C97891] flex items-center justify-center">
+                    <User className="w-4 h-4" />
+                  </span>
+                )}
+                <span className="hidden sm:inline max-w-[96px] truncate text-xs font-semibold">
                   {memberUser ? memberFirstName : t.nav.signIn}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 opacity-70" />
               </button>
 
               {accountMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-white border border-[#F0DDE3] rounded-2xl shadow-xl p-2 space-y-1 z-50">
+                <div className="absolute right-0 mt-2 w-60 bg-white border border-[#F0DDE3] rounded-2xl shadow-xl p-2 space-y-1 z-50">
                   {memberUser && (
-                    <div className="px-3 py-2 border-b border-[#F0DDE3] mb-1">
-                      <p className="text-xs font-semibold text-[#3C3035] truncate">
-                        {memberUser.fullName || memberFirstName}
-                      </p>
-                      <p className="text-[11px] text-[#5E4F56] truncate">{memberUser.email}</p>
+                    <div className="px-3 py-2.5 border-b border-[#F0DDE3] mb-1 flex items-center gap-2.5">
+                      {memberAvatarUrl ? (
+                        <img
+                          src={memberAvatarUrl}
+                          alt={memberFirstName}
+                          className="w-9 h-9 rounded-full object-cover border border-[#E8A6B7] shrink-0"
+                        />
+                      ) : (
+                        <span className="w-9 h-9 rounded-full bg-[#3C3035] text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                          {memberInitial}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#3C3035] truncate">
+                          {memberUser.fullName || memberFirstName}
+                        </p>
+                        <p className="text-[11px] text-[#5E4F56] truncate">{memberUser.email}</p>
+                      </div>
                     </div>
                   )}
                   <button
@@ -283,19 +329,9 @@ export function Layout({
 
             <button
               type="button"
-              onClick={onOpenCartDrawer}
-              className="inline-flex items-center gap-2 bg-[#F7DDE5] hover:bg-[#E8A6B7] text-[#3C3035] font-medium text-sm px-4 py-2.5 rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ShoppingBag className="w-4 h-4 text-[#C97891]" />
-              <span>{t.nav.bag}</span>
-              <span className="font-mono tabular-nums text-xs font-semibold">({cartCount})</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="lg:hidden w-11 h-11 rounded-full border border-[#F0DDE3] flex items-center justify-center text-[#3C3035] hover:bg-[#FFF8FA] cursor-pointer"
+              className="lg:hidden w-10 h-10 rounded-full border border-[#F0DDE3] flex items-center justify-center text-[#3C3035] hover:bg-[#FFF8FA] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
