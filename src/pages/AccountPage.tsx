@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   Link2,
-  Upload,
   RefreshCw,
   Camera,
   Trash2,
@@ -21,7 +20,7 @@ import type {
   UserOrderRecord,
   UserProfile,
 } from '../types';
-import { ORDER_TIMELINE_STEPS, formatMoney } from '../data/editorialDefaults';
+import { ORDER_TIMELINE_STEPS, formatMoney, getCodAdvancePercent } from '../data/editorialDefaults';
 import { getBrowserSupabase } from '../lib/supabase';
 import {
   clearLocalAvatar,
@@ -29,6 +28,7 @@ import {
   resizeImageToAvatarDataUrl,
   saveLocalAvatar,
 } from '../lib/localAvatar';
+import { MobileWalletPaymentBox } from '../components/MobileWalletPaymentBox';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export function AccountPage({
@@ -1055,16 +1055,26 @@ function MemberOrderCard({
   const [courierSaving, setCourierSaving] = useState(false);
   const [courierMsg, setCourierMsg] = useState('');
 
-  const [payMethod, setPayMethod] = useState<PaymentMethod>('bKash');
-  const [senderNumber, setSenderNumber] = useState('');
-  const [trxId, setTrxId] = useState('');
-  const [proofPath, setProofPath] = useState('');
-  const [paySaving, setPaySaving] = useState(false);
-  const [payMsg, setPayMsg] = useState('');
+  const initialChannel: PaymentMethod = order.payments.some((p) => p.payment_method.includes('Nagad'))
+    ? 'Nagad'
+    : order.payments.some((p) => p.payment_method === 'Bank Transfer')
+      ? 'Bank Transfer'
+      : 'bKash';
+  const [walletChannel, setWalletChannel] = useState<PaymentMethod>(initialChannel);
 
   const currentStepIdx = ORDER_TIMELINE_STEPS.indexOf(
     order.status as (typeof ORDER_TIMELINE_STEPS)[number]
   );
+
+  const isCodOrder = order.payments.some(
+    (p) =>
+      p.payment_method.startsWith('Cash on Delivery') ||
+      String(p.admin_notes || '').startsWith('COD Advance')
+  );
+  const codPct = getCodAdvancePercent(settings);
+  const payableNow =
+    isCodOrder && codPct > 0 ? Math.round((order.total_amount * codPct) / 100) : order.total_amount;
+  const remainingOnDelivery = Math.max(0, order.total_amount - payableNow);
 
   const canSubmitCourier =
     order.status === 'Order Placed' ||
@@ -1104,46 +1114,6 @@ function MemberOrderCard({
       setCourierMsg((err as Error).message);
     } finally {
       setCourierSaving(false);
-    }
-  };
-
-  const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/uploads/payment-proof', { method: 'POST', body: formData });
-    const data = await res.json();
-    if (res.ok) setProofPath(data.path);
-  };
-
-  const handlePaySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPayMsg('');
-    setPaySaving(true);
-    try {
-      const res = await fetch('/api/orders/submit-payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderCode: order.order_code,
-          phone: order.customer_phone,
-          paymentMethod: payMethod,
-          senderNumber,
-          transactionId: trxId,
-          proofPath,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit payment.');
-      setPayMsg(
-        lang === 'bn' ? 'পেমেন্ট তথ্য জমা হয়েছে।' : 'Payment reference submitted for verification.'
-      );
-      await onRefresh();
-    } catch (err) {
-      setPayMsg((err as Error).message);
-    } finally {
-      setPaySaving(false);
     }
   };
 
@@ -1280,6 +1250,38 @@ function MemberOrderCard({
               );
             })()}
 
+            {order.payment_status === 'Verified' && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-900 flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    {lang === 'bn'
+                      ? 'পেমেন্ট অনুমোদিত হয়েছে (Payment Approved)'
+                      : 'Payment Approved & Verified'}
+                  </p>
+                  <p className="mt-0.5">
+                    {lang === 'bn' ? 'বর্তমান অর্ডার অবস্থা:' : 'Current Order Status:'}{' '}
+                    <strong>{translateStatus(order.status)}</strong>
+                    {order.production?.stage ? ` (${order.production.stage})` : ''}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {order.payment_status === 'Pending Verification' && (
+              <div className="rounded-xl bg-[#FFF8FA] border border-[#E8A6B7] px-4 py-3 text-xs text-[#3C3035]">
+                <p className="font-semibold text-[#C97891]">
+                  {lang === 'bn'
+                    ? 'পেমেন্ট যাচাই চলছে — অ্যাডমিন চেক করছেন'
+                    : 'Payment Pending Verification — Under Studio Review'}
+                </p>
+                <p className="text-[#5E4F56] mt-0.5">
+                  {lang === 'bn' ? 'বর্তমান অর্ডার অবস্থা:' : 'Current Order Status:'}{' '}
+                  <strong className="text-[#3C3035]">{translateStatus(order.status)}</strong>
+                </p>
+              </div>
+            )}
+
             {order.payments.length > 0 ? (
               <div className="divide-y divide-[#F0DDE3] text-xs">
                 {order.payments.map((pay, idx) => (
@@ -1394,113 +1396,75 @@ function MemberOrderCard({
             </div>
           </div>
 
-          {/* Inline Courier or Payment Actions if pending */}
-          {(canSubmitCourier || canSubmitPayment) && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {canSubmitCourier && (
-                <form
-                  onSubmit={handleCourierSubmit}
-                  className="bg-white border border-[#F0DDE3] rounded-xl p-4 space-y-3 text-xs"
-                >
-                  <div className="flex items-center gap-2 font-semibold text-[#3C3035]">
-                    <Truck className="w-4 h-4 text-[#C97891]" />
-                    <span>{t.track.submitCourierTitle}</span>
-                  </div>
-                  <p className="text-[#5E4F56]">
-                    {settings.courier_recipient_name} · {settings.courier_address}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      required
-                      value={courierCompany}
-                      onChange={(e) => setCourierCompany(e.target.value)}
-                      placeholder="Courier"
-                      className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg"
-                    />
-                    <input
-                      type="text"
-                      required
-                      value={trackingNumber}
-                      onChange={(e) => setTrackingNumber(e.target.value)}
-                      placeholder="Tracking #"
-                      className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg font-mono"
-                    />
-                    <input
-                      type="number"
-                      min={1}
-                      value={clothesQty}
-                      onChange={(e) => setClothesQty(e.target.value)}
-                      placeholder="Qty"
-                      className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg"
-                    />
-                  </div>
-                  {courierMsg && <p className="text-[#C97891] font-medium">{courierMsg}</p>}
-                  <button
-                    type="submit"
-                    disabled={courierSaving}
-                    className="px-4 py-2 rounded-full bg-[#3C3035] hover:bg-[#C97891] text-white font-semibold cursor-pointer"
-                  >
-                    {courierSaving ? t.track.savingCourier : t.track.saveCourierBtn}
-                  </button>
-                </form>
-              )}
+          {/* Inline Courier & Interactive bKash/Nagad Payment Actions if pending */}
+          {canSubmitPayment && (
+            <MobileWalletPaymentBox
+              settings={settings}
+              orderCode={order.order_code}
+              customerPhone={order.customer_phone}
+              totalAmount={order.total_amount}
+              currency={order.currency}
+              channel={walletChannel}
+              onChannelChange={setWalletChannel}
+              allowedChannels={isCodOrder ? ['bKash', 'Nagad'] : ['bKash', 'Nagad', 'Bank Transfer']}
+              isCodAdvance={isCodOrder && codPct > 0}
+              codAdvancePercent={codPct}
+              payableAmount={payableNow}
+              remainingAmount={remainingOnDelivery}
+              interactive={true}
+              onPaymentSubmitted={async () => {
+                await onRefresh();
+              }}
+            />
+          )}
 
-              {canSubmitPayment && (
-                <form
-                  onSubmit={handlePaySubmit}
-                  className="bg-white border border-[#F0DDE3] rounded-xl p-4 space-y-3 text-xs"
-                >
-                  <p className="font-semibold text-[#3C3035]">{t.track.submitPaymentTitle}</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <select
-                      value={payMethod}
-                      onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                      className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg"
-                    >
-                      <option value="bKash">bKash</option>
-                      <option value="Nagad">Nagad</option>
-                      <option value="Bank Transfer">Bank Transfer</option>
-                    </select>
-                    <input
-                      type="text"
-                      value={senderNumber}
-                      onChange={(e) => setSenderNumber(e.target.value)}
-                      placeholder={t.track.senderPlaceholder}
-                      className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg"
-                    />
-                    <input
-                      type="text"
-                      required
-                      value={trxId}
-                      onChange={(e) => setTrxId(e.target.value)}
-                      placeholder="TrxID"
-                      className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg font-mono"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-[#5E4F56] cursor-pointer">
-                      <Upload className="w-3.5 h-3.5 text-[#C97891]" />
-                      <span>{proofPath ? t.track.proofAttached : t.track.attachProof}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handleProofUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    <button
-                      type="submit"
-                      disabled={paySaving}
-                      className="px-4 py-2 rounded-full bg-[#E8A6B7] hover:bg-[#C97891] text-[#3C3035] hover:text-white font-semibold cursor-pointer"
-                    >
-                      {paySaving ? t.track.savingCourier : t.track.submitVerifyBtn}
-                    </button>
-                  </div>
-                  {payMsg && <p className="text-[#C97891] font-medium">{payMsg}</p>}
-                </form>
-              )}
-            </div>
+          {canSubmitCourier && (
+            <form
+              onSubmit={handleCourierSubmit}
+              className="bg-white border border-[#F0DDE3] rounded-xl p-4 space-y-3 text-xs"
+            >
+              <div className="flex items-center gap-2 font-semibold text-[#3C3035]">
+                <Truck className="w-4 h-4 text-[#C97891]" />
+                <span>{t.track.submitCourierTitle}</span>
+              </div>
+              <p className="text-[#5E4F56]">
+                {settings.courier_recipient_name} · {settings.courier_address}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={courierCompany}
+                  onChange={(e) => setCourierCompany(e.target.value)}
+                  placeholder="Courier"
+                  className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg"
+                />
+                <input
+                  type="text"
+                  required
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  placeholder="Tracking #"
+                  className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg font-mono"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  value={clothesQty}
+                  onChange={(e) => setClothesQty(e.target.value)}
+                  placeholder="Qty"
+                  className="px-3 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-lg"
+                />
+              </div>
+              {courierMsg && <p className="text-[#C97891] font-medium">{courierMsg}</p>}
+              <button
+                type="submit"
+                disabled={courierSaving}
+                className="px-4 py-2 rounded-full bg-[#3C3035] hover:bg-[#C97891] text-white font-semibold cursor-pointer"
+              >
+                {courierSaving ? t.track.savingCourier : t.track.saveCourierBtn}
+              </button>
+            </form>
           )}
         </div>
       )}

@@ -709,7 +709,7 @@ async function startServer() {
       const rawCodPct = (settings?.payment_instructions as Record<string, unknown> | null)?.cod_advance_percent;
       const codAdvancePercent =
         rawCodPct === undefined || rawCodPct === null || String(rawCodPct).trim() === ''
-          ? 25
+          ? 50
           : Math.max(0, Math.min(100, Math.round(Number(rawCodPct) || 0)));
       const requiresCodAdvance = payment?.paymentMethod === 'Cash on Delivery' && codAdvancePercent > 0 && totalAmount > 0;
       const codAdvanceAmount = requiresCodAdvance ? Math.round((totalAmount * codAdvancePercent) / 100) : 0;
@@ -717,16 +717,6 @@ async function startServer() {
       const codAdvanceChannel = requiresCodAdvance
         ? String(payment?.codAdvanceChannel || 'bKash').trim()
         : '';
-
-      if (requiresCodAdvance) {
-        const hasSender = Boolean(String(payment?.senderNumber || '').trim());
-        const hasProof = Boolean(String(payment?.transactionId || '').trim() || String(payment?.proofPath || '').trim());
-        if (!hasSender || !hasProof) {
-          return res.status(400).json({
-            error: `Cash on Delivery requires paying ${codAdvancePercent}% advance (${settings?.currency || 'BDT'} ${codAdvanceAmount}) via bKash/Nagad. Please enter your sender number and Transaction ID or upload a screenshot.`,
-          });
-        }
-      }
 
       const orderCode = generateOrderCode();
 
@@ -1030,22 +1020,27 @@ async function startServer() {
     }
   });
 
-  // Guest Manual Payment Submission
+  // Manual Payment Submission (right after order submit or from Order History / Track Order)
   app.post('/api/orders/submit-payment', async (req, res) => {
     if (!isSupabaseReady()) {
       return res.status(503).json({ code: 'SUPABASE_NOT_CONFIGURED', error: 'Payment submission is temporarily unavailable.' });
     }
 
     try {
-      const { orderCode, phone, paymentMethod, senderNumber, transactionId, proofPath } = req.body || {};
+      const { orderCode, phone, paymentMethod, senderNumber, transactionId, proofPath, isCodAdvance } = req.body || {};
       if (!orderCode || !phone || !paymentMethod) {
         return res.status(400).json({ error: 'Order ID, phone, and payment method are required.' });
+      }
+      if (!String(senderNumber || '').trim() || (!String(transactionId || '').trim() && !String(proofPath || '').trim())) {
+        return res.status(400).json({
+          error: 'Please provide your sender mobile number and Transaction ID or payment screenshot.',
+        });
       }
 
       const sb = getServiceSupabase();
       const { data: order } = await sb
         .from('orders')
-        .select('id, total_amount, customers(phone)')
+        .select('id, status, total_amount, currency, customers(phone), payments(id, payment_method, status, transaction_id, proof_path, admin_notes)')
         .eq('order_code', String(orderCode).trim().toUpperCase())
         .single();
 
@@ -1055,18 +1050,85 @@ async function startServer() {
         return res.status(403).json({ error: 'Verification failed.' });
       }
 
-      await sb.from('payments').insert({
-        order_id: order.id,
-        payment_method: paymentMethod,
-        sender_number: senderNumber || null,
-        transaction_id: transactionId || null,
-        amount: order.total_amount,
-        proof_path: proofPath || null,
-        status: 'Pending Verification',
-      });
+      const existingPayments = (order.payments || []) as Array<{
+        id: string;
+        payment_method: string;
+        status: string;
+        transaction_id?: string | null;
+        proof_path?: string | null;
+        admin_notes?: string | null;
+      }>;
+
+      const { data: site } = await sb
+        .from('site_settings')
+        .select('currency, payment_instructions')
+        .eq('setting_key', 'default')
+        .maybeSingle();
+
+      const rawCodPct = (site?.payment_instructions as Record<string, unknown> | null)?.cod_advance_percent;
+      const codAdvancePercent =
+        rawCodPct === undefined || rawCodPct === null || String(rawCodPct).trim() === ''
+          ? 50
+          : Math.max(0, Math.min(100, Math.round(Number(rawCodPct) || 0)));
+
+      const orderIsCod =
+        Boolean(isCodAdvance) ||
+        existingPayments.some(
+          (p) => p.payment_method === 'Cash on Delivery' || String(p.admin_notes || '').startsWith('COD Advance')
+        );
+      const totalAmt = Number(order.total_amount || 0);
+      const currencyCode = order.currency || site?.currency || 'BDT';
+      const payAmount =
+        orderIsCod && codAdvancePercent > 0
+          ? Math.round((totalAmt * codAdvancePercent) / 100)
+          : totalAmt;
+      const remainingAmt = Math.max(0, totalAmt - payAmount);
+      const computedNotes = orderIsCod
+        ? `COD Advance (${codAdvancePercent}% via ${paymentMethod}): ${currencyCode} ${payAmount} · Remaining Due on Delivery: ${currencyCode} ${remainingAmt}`
+        : `Full Payment (${paymentMethod}): ${currencyCode} ${payAmount}`;
+
+      const emptyPlaceholder = existingPayments.find(
+        (p) => p.status === 'Unpaid' && !p.transaction_id && !p.proof_path
+      );
+
+      if (emptyPlaceholder) {
+        await sb
+          .from('payments')
+          .update({
+            payment_method: orderIsCod ? `Cash on Delivery (${paymentMethod})` : paymentMethod,
+            sender_number: String(senderNumber).trim(),
+            transaction_id: transactionId ? String(transactionId).trim() : null,
+            amount: payAmount,
+            proof_path: proofPath || null,
+            status: 'Pending Verification',
+            admin_notes: computedNotes,
+          })
+          .eq('id', emptyPlaceholder.id);
+      } else {
+        await sb.from('payments').insert({
+          order_id: order.id,
+          payment_method: orderIsCod ? `Cash on Delivery (${paymentMethod})` : paymentMethod,
+          sender_number: String(senderNumber).trim(),
+          transaction_id: transactionId ? String(transactionId).trim() : null,
+          amount: payAmount,
+          proof_path: proofPath || null,
+          status: 'Pending Verification',
+          admin_notes: computedNotes,
+        });
+      }
 
       await sb.from('orders').update({ payment_status: 'Pending Verification' }).eq('id', order.id);
-      return res.json({ ok: true, payment_status: 'Pending Verification' });
+      await sb.from('order_status_history').insert({
+        order_id: order.id,
+        status: order.status,
+        note: `Payment reference submitted via ${paymentMethod} (${currencyCode} ${payAmount}${transactionId ? `, TrxID: ${String(transactionId).trim()}` : ''}). Pending Admin verification.`,
+      });
+
+      return res.json({
+        ok: true,
+        payment_status: 'Pending Verification',
+        paid_amount: payAmount,
+      });
     } catch (err) {
       return res.status(500).json({ error: (err as Error).message });
     }
@@ -1690,6 +1752,158 @@ async function startServer() {
     }
   });
 
+  // Full Registered Users List for Admin Panel
+  app.get('/api/admin/users', requireAdmin, async (_req, res) => {
+    try {
+      const sb = getServiceSupabase();
+      const [authListRes, profilesRes, ordersRes, adminsRes, siteRes] = await Promise.all([
+        sb.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+        sb.from('user_profiles').select('*'),
+        sb
+          .from('orders')
+          .select('id, order_code, auth_user_id, status, payment_status, total_amount, currency, created_at, customers(full_name, phone, district, area, full_address)')
+          .order('created_at', { ascending: false }),
+        sb.from('admins').select('auth_user_id, is_active'),
+        sb.from('site_settings').select('currency').eq('setting_key', 'default').maybeSingle(),
+      ]);
+
+      const defaultCurrency = siteRes.data?.currency || 'BDT';
+      const authUsers = authListRes.data?.users || [];
+      const profiles = profilesRes.error && isMissingSchemaError(profilesRes.error) ? [] : profilesRes.data || [];
+      const allOrders = ordersRes.data || [];
+      const adminIds = new Set(
+        (adminsRes.data || []).filter((a) => a.is_active !== false).map((a) => a.auth_user_id)
+      );
+
+      const profileById = new Map<string, (typeof profiles)[number]>();
+      for (const p of profiles) {
+        if (p.auth_user_id) profileById.set(p.auth_user_id, p);
+      }
+
+      const ordersByUser = new Map<string, typeof allOrders>();
+      for (const o of allOrders) {
+        if (!o.auth_user_id) continue;
+        const list = ordersByUser.get(o.auth_user_id) || [];
+        list.push(o);
+        ordersByUser.set(o.auth_user_id, list);
+      }
+
+      const userMap = new Map<
+        string,
+        {
+          id: string;
+          email: string;
+          full_name: string;
+          phone: string;
+          alt_phone: string;
+          full_address: string;
+          district: string;
+          area: string;
+          postal_code: string;
+          is_admin: boolean;
+          created_at: string;
+          last_sign_in_at: string | null;
+          order_count: number;
+          total_spent: number;
+          currency: string;
+          recent_orders: Array<{
+            order_code: string;
+            status: string;
+            payment_status: string;
+            total_amount: number;
+            currency: string;
+            created_at: string;
+          }>;
+        }
+      >();
+
+      for (const au of authUsers) {
+        const prof = profileById.get(au.id);
+        const userOrders = ordersByUser.get(au.id) || [];
+        const latestOrderCust = userOrders[0]?.customers as unknown as
+          | { full_name?: string; phone?: string; district?: string; area?: string; full_address?: string }
+          | null;
+
+        const nonCancelled = userOrders.filter((o) => o.status !== 'Cancelled');
+        const totalSpent = nonCancelled.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+
+        userMap.set(au.id, {
+          id: au.id,
+          email: prof?.email || au.email || '',
+          full_name:
+            prof?.full_name ||
+            String(au.user_metadata?.full_name || '') ||
+            latestOrderCust?.full_name ||
+            'Member',
+          phone:
+            prof?.phone ||
+            String(au.user_metadata?.phone || '') ||
+            latestOrderCust?.phone ||
+            '',
+          alt_phone: prof?.alt_phone || '',
+          full_address: prof?.full_address || latestOrderCust?.full_address || '',
+          district: prof?.district || latestOrderCust?.district || '',
+          area: prof?.area || latestOrderCust?.area || '',
+          postal_code: prof?.postal_code || '',
+          is_admin: adminIds.has(au.id),
+          created_at: au.created_at || new Date().toISOString(),
+          last_sign_in_at: au.last_sign_in_at || null,
+          order_count: userOrders.length,
+          total_spent: totalSpent,
+          currency: userOrders[0]?.currency || defaultCurrency,
+          recent_orders: userOrders.slice(0, 5).map((o) => ({
+            order_code: o.order_code,
+            status: o.status,
+            payment_status: o.payment_status,
+            total_amount: Number(o.total_amount || 0),
+            currency: o.currency || defaultCurrency,
+            created_at: o.created_at,
+          })),
+        });
+      }
+
+      // Include any orphan profiles if listUsers skipped them
+      for (const p of profiles) {
+        if (!p.auth_user_id || userMap.has(p.auth_user_id)) continue;
+        const userOrders = ordersByUser.get(p.auth_user_id) || [];
+        const nonCancelled = userOrders.filter((o) => o.status !== 'Cancelled');
+        userMap.set(p.auth_user_id, {
+          id: p.auth_user_id,
+          email: p.email || '',
+          full_name: p.full_name || 'Member',
+          phone: p.phone || '',
+          alt_phone: p.alt_phone || '',
+          full_address: p.full_address || '',
+          district: p.district || '',
+          area: p.area || '',
+          postal_code: p.postal_code || '',
+          is_admin: adminIds.has(p.auth_user_id),
+          created_at: p.created_at || new Date().toISOString(),
+          last_sign_in_at: null,
+          order_count: userOrders.length,
+          total_spent: nonCancelled.reduce((sum, o) => sum + Number(o.total_amount || 0), 0),
+          currency: userOrders[0]?.currency || defaultCurrency,
+          recent_orders: userOrders.slice(0, 5).map((o) => ({
+            order_code: o.order_code,
+            status: o.status,
+            payment_status: o.payment_status,
+            total_amount: Number(o.total_amount || 0),
+            currency: o.currency || defaultCurrency,
+            created_at: o.created_at,
+          })),
+        });
+      }
+
+      const users = Array.from(userMap.values()).sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+
+      return res.json({ users });
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
   app.get('/api/admin/orders', requireAdmin, async (_req, res) => {
     try {
       const sb = getServiceSupabase();
@@ -2212,6 +2426,20 @@ async function startServer() {
       }
 
       await sb.from('orders').update({ payment_status: status }).eq('id', id);
+
+      const { data: curOrder } = await sb.from('orders').select('status').eq('id', id).maybeSingle();
+      if (curOrder?.status) {
+        await sb.from('order_status_history').insert({
+          order_id: id,
+          status: curOrder.status,
+          note:
+            status === 'Verified'
+              ? `Payment verified & approved by Studio Admin${adminNotes ? ` — ${adminNotes}` : ''}. Current stage: ${curOrder.status}.`
+              : `Payment status updated to ${status}${adminNotes ? ` — ${adminNotes}` : ''}.`,
+          changed_by_admin_id: req.adminRecord?.id || null,
+        });
+      }
+
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: (err as Error).message });

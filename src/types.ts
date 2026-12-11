@@ -327,3 +327,29 @@ export interface UserCouponItem {
   created_at: string;
 }
 
+export interface AdminUserRecord {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  alt_phone?: string;
+  full_address?: string;
+  district?: string;
+  area?: string;
+  postal_code?: string;
+  is_admin: boolean;
+  created_at: string;
+  last_sign_in_at?: string | null;
+  order_count: number;
+  total_spent: number;
+  currency: string;
+  recent_orders: Array<{
+    order_code: string;
+    status: string;
+    payment_status: string;
+    total_amount: number;
+    currency: string;
+    created_at: string;
+  }>;
+}
+

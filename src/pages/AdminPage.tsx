@@ -21,8 +21,10 @@ import {
   Mail,
   Zap,
   Copy,
+  Users,
 } from 'lucide-react';
 import type {
+  AdminUserRecord,
   Category,
   EmailSettings,
   HealthStatus,
@@ -43,6 +45,7 @@ type AdminTab =
   | 'quick-order'
   | 'products'
   | 'orders'
+  | 'users'
   | 'fabric'
   | 'courier'
   | 'payments'
@@ -186,11 +189,13 @@ export function AdminPage({
   initialTab = 'dashboard',
   onNavigate,
   onRefreshStorefront,
+  onAdminAuthChange,
 }: {
   health: HealthStatus;
   initialTab?: AdminTab;
   onNavigate: (route: PageRoute) => void;
   onRefreshStorefront: () => Promise<void>;
+  onAdminAuthChange?: (isAdmin: boolean) => void;
 }) {
   const { t } = useLanguage();
   const [token, setToken] = useState<string>('');
@@ -207,6 +212,8 @@ export function AdminPage({
   }, [initialTab]);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
+  const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [userSearch, setUserSearch] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [slides, setSlides] = useState<HomepageSlide[]>([]);
@@ -278,14 +285,16 @@ export function AdminPage({
   const loadAllAdminData = useCallback(async () => {
     if (!token) return;
     try {
-      const [ov, ord, cat, emailRes] = await Promise.all([
+      const [ov, ord, cat, emailRes, usersRes] = await Promise.all([
         adminFetch('/api/admin/overview'),
         adminFetch('/api/admin/orders'),
         adminFetch('/api/admin/catalog'),
         adminFetch('/api/admin/email-settings'),
+        adminFetch('/api/admin/users').catch(() => ({ users: [] })),
       ]);
       setOverview(ov);
       setOrders(ord.orders || []);
+      setUsers(usersRes.users || []);
       setProducts(cat.products || []);
       setCategories(cat.categories || []);
       setSlides(cat.slides || []);
@@ -307,6 +316,7 @@ export function AdminPage({
     const sb = getBrowserSupabase();
     if (!sb) {
       setAuthChecking(false);
+      onAdminAuthChange?.(false);
       return;
     }
 
@@ -321,14 +331,19 @@ export function AdminPage({
             const me = await res.json();
             setToken(accessToken);
             setAdminProfile(me.admin);
+            onAdminAuthChange?.(true);
+          } else {
+            onAdminAuthChange?.(false);
           }
         } catch {
-          // Not verified admin
+          onAdminAuthChange?.(false);
         }
+      } else {
+        onAdminAuthChange?.(false);
       }
       setAuthChecking(false);
     });
-  }, []);
+  }, [onAdminAuthChange]);
 
   useEffect(() => {
     if (token && adminProfile) {
@@ -359,10 +374,12 @@ export function AdminPage({
       const me = await res.json();
       if (!res.ok) {
         await sb.auth.signOut();
+        onAdminAuthChange?.(false);
         throw new Error(me.error || 'Account is not registered in public.admins.');
       }
       setToken(data.session.access_token);
       setAdminProfile(me.admin);
+      onAdminAuthChange?.(true);
     } catch (err) {
       setLoginError((err as Error).message);
     } finally {
@@ -375,6 +392,7 @@ export function AdminPage({
     if (sb) await sb.auth.signOut();
     setToken('');
     setAdminProfile(null);
+    onAdminAuthChange?.(false);
   };
 
   const filteredOrders = useMemo(() => {
@@ -389,6 +407,20 @@ export function AdminPage({
       return matchFilter && matchSearch;
     });
   }, [orders, orderFilter, orderSearch]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        u.full_name?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.phone?.toLowerCase().includes(q) ||
+        u.district?.toLowerCase().includes(q) ||
+        u.area?.toLowerCase().includes(q) ||
+        u.full_address?.toLowerCase().includes(q)
+    );
+  }, [users, userSearch]);
 
   if (!health.configured) {
     return (
@@ -551,6 +583,7 @@ export function AdminPage({
     { id: 'dashboard', label: t.admin.tabs.dashboard, icon: LayoutDashboard },
     { id: 'quick-order', label: t.admin.tabs.quickOrder, icon: Zap },
     { id: 'orders', label: t.admin.tabs.orders, icon: ShoppingBag },
+    { id: 'users', label: t.admin.tabs.users, icon: Users },
     { id: 'fabric', label: t.admin.tabs.fabric, icon: Scissors },
     { id: 'courier', label: t.admin.tabs.courier, icon: Truck },
     { id: 'payments', label: t.admin.tabs.payments, icon: CreditCard },
@@ -895,6 +928,131 @@ export function AdminPage({
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* C2. REGISTERED USERS DIRECTORY */}
+          {tab === 'users' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white border border-[#F0DDE3] rounded-2xl p-5">
+                  <p className="text-xs text-[#5E4F56]">Total Registered Users</p>
+                  <p className="text-2xl font-semibold text-[#3C3035] tabular-nums mt-1">{users.length}</p>
+                </div>
+                <div className="bg-white border border-[#F0DDE3] rounded-2xl p-5">
+                  <p className="text-xs text-[#5E4F56]">Customers With Orders</p>
+                  <p className="text-2xl font-semibold text-[#C97891] tabular-nums mt-1">
+                    {users.filter((u) => u.order_count > 0).length}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#F0DDE3] rounded-2xl p-5">
+                  <p className="text-xs text-[#5E4F56]">Admin Accounts</p>
+                  <p className="text-2xl font-semibold text-[#3C3035] tabular-nums mt-1">
+                    {users.filter((u) => u.is_admin).length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-[#F0DDE3] rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="relative flex-1 w-full">
+                  <Search className="w-4 h-4 text-[#5E4F56] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search registered users by name, email, phone, or district..."
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-[#FFF8FA] border border-[#F0DDE3] rounded-full"
+                  />
+                </div>
+                <span className="text-xs text-[#5E4F56] shrink-0">
+                  Showing {filteredUsers.length} of {users.length} users
+                </span>
+              </div>
+
+              {filteredUsers.length === 0 ? (
+                <div className="bg-white border border-[#F0DDE3] rounded-2xl p-10 text-center text-xs text-[#5E4F56]">
+                  No registered users matched your search.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredUsers.map((u) => (
+                    <div
+                      key={u.id}
+                      className="bg-white border border-[#F0DDE3] rounded-2xl p-5 space-y-3 text-xs"
+                    >
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#F0DDE3] pb-3">
+                        <div className="flex items-center gap-3">
+                          <span className="w-10 h-10 rounded-full bg-[#3C3035] text-white font-semibold text-sm flex items-center justify-center shrink-0">
+                            {(u.full_name?.[0] || u.email?.[0] || 'U').toUpperCase()}
+                          </span>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-sm text-[#3C3035]">
+                                {u.full_name || 'Member'}
+                              </span>
+                              {u.is_admin && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#F7DDE5] text-[#C97891] text-[10px] font-bold">
+                                  Studio Admin
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[#5E4F56] font-mono">{u.email || '—'}</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-4 text-left md:text-right">
+                          <div>
+                            <p className="text-[11px] text-[#5E4F56]">Orders</p>
+                            <p className="font-semibold text-[#3C3035] tabular-nums">{u.order_count}</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-[#5E4F56]">Total Spent</p>
+                            <p className="font-semibold text-[#C97891] tabular-nums">
+                              {u.total_spent > 0 ? formatMoney(u.total_spent, u.currency) : '0'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[#5E4F56]">
+                        <div>
+                          <p className="font-semibold text-[#3C3035]">Contact Phone</p>
+                          <p className="font-mono mt-0.5">{u.phone || 'Not provided'}</p>
+                          {u.alt_phone && <p className="font-mono text-[11px]">Alt: {u.alt_phone}</p>}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#3C3035]">Delivery Address</p>
+                          <p className="mt-0.5">
+                            {[u.full_address, u.area, u.district, u.postal_code].filter(Boolean).join(', ') ||
+                              'Not set yet'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#3C3035]">Account Activity</p>
+                          <p className="mt-0.5">Joined: {new Date(u.created_at).toLocaleDateString()}</p>
+                          <p className="text-[11px]">
+                            Last Login:{' '}
+                            {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString() : 'Never'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {u.recent_orders.length > 0 && (
+                        <div className="pt-2 border-t border-[#F0DDE3] flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#3C3035]">Recent Orders:</span>
+                          {u.recent_orders.map((ro) => (
+                            <span
+                              key={ro.order_code}
+                              className="px-2.5 py-1 rounded-lg bg-[#FFF8FA] border border-[#F0DDE3] text-[11px] font-mono text-[#3C3035]"
+                            >
+                              {ro.order_code} · {ro.status} · {ro.payment_status}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1405,33 +1563,82 @@ export function AdminPage({
                     className="w-full px-3.5 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl"
                   />
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1">bKash Payment Instructions</label>
-                  <input
-                    type="text"
-                    value={siteSettings.payment_instructions?.bKash || ''}
-                    onChange={(e) =>
-                      setSiteSettings({
-                        ...siteSettings,
-                        payment_instructions: { ...siteSettings.payment_instructions, bKash: e.target.value },
-                      })
-                    }
-                    className="w-full px-3.5 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[#FDF2F7] border border-[#E2136E]/25">
+                  <div>
+                    <label className="block font-bold mb-1 text-[#E2136E]">
+                      bKash Personal Number (Send Money)
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.payment_instructions?.bkash_number || ''}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          payment_instructions: {
+                            ...siteSettings.payment_instructions,
+                            bkash_number: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="01XXXXXXXXX"
+                      className="w-full px-3.5 py-2 bg-white border border-[#E2136E]/30 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 text-[#3C3035]">
+                      bKash Payment Instructions
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.payment_instructions?.bKash || ''}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          payment_instructions: { ...siteSettings.payment_instructions, bKash: e.target.value },
+                        })
+                      }
+                      className="w-full px-3.5 py-2 bg-white border border-[#F0DDE3] rounded-xl"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1">Nagad Payment Instructions</label>
-                  <input
-                    type="text"
-                    value={siteSettings.payment_instructions?.Nagad || ''}
-                    onChange={(e) =>
-                      setSiteSettings({
-                        ...siteSettings,
-                        payment_instructions: { ...siteSettings.payment_instructions, Nagad: e.target.value },
-                      })
-                    }
-                    className="w-full px-3.5 py-2 bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[#FFF6F2] border border-[#ED1C24]/25">
+                  <div>
+                    <label className="block font-bold mb-1 text-[#D8232A]">
+                      Nagad Personal Number (Send Money)
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.payment_instructions?.nagad_number || ''}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          payment_instructions: {
+                            ...siteSettings.payment_instructions,
+                            nagad_number: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="01XXXXXXXXX"
+                      className="w-full px-3.5 py-2 bg-white border border-[#ED1C24]/30 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 text-[#3C3035]">
+                      Nagad Payment Instructions
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.payment_instructions?.Nagad || ''}
+                      onChange={(e) =>
+                        setSiteSettings({
+                          ...siteSettings,
+                          payment_instructions: { ...siteSettings.payment_instructions, Nagad: e.target.value },
+                        })
+                      }
+                      className="w-full px-3.5 py-2 bg-white border border-[#F0DDE3] rounded-xl"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Bank Transfer Instructions</label>

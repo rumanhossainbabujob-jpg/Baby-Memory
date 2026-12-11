@@ -112,10 +112,13 @@ values (
   'https://m.me/babymemoryatelier',
   'care@babymemory.studio',
   '{
-    "bKash": "Send total amount via bKash Personal/Merchant (configure exact number in Admin Settings) with your Order ID as reference, then submit the sender number and Transaction ID.",
-    "Nagad": "Send total amount via Nagad with your Order ID as reference, then submit your Transaction ID for manual studio verification.",
+    "bKash": "Send total amount via bKash Send Money to our Personal number with your Order ID as reference, then submit sender number, TrxID, and screenshot.",
+    "bkash_number": "01700-000000",
+    "Nagad": "Send total amount via Nagad Send Money to our Personal number with your Order ID as reference, then submit sender number, TrxID, and screenshot.",
+    "nagad_number": "01700-000000",
     "Bank Transfer": "Transfer to Baby Memory Atelier Studio Account (configure IBAN/Branch in Admin Settings) and upload your deposit slip.",
-    "Cash on Delivery": "Available for select districts after physical baby clothes have been received and accepted by our studio."
+    "Cash on Delivery": "Pay 50% advance via bKash or Nagad after submitting your order, and pay the remaining 50% upon delivery.",
+    "cod_advance_percent": "50"
   }'::jsonb,
   'Baby Memory began at a sunlit cutting table with a simple wish: that the tiniest outfits of a child''s first year should never stay sealed away in storage boxes. Our tailors gently stabilize delicate cottons, muslins, and knits from the actual clothes your baby wore, transforming them into soft, heirloom blankets built to last for generations.',
   '[

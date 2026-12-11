@@ -197,11 +197,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   messenger_url: 'https://m.me',
   support_email: 'care@babymemory.studio',
   payment_instructions: {
-    bKash: 'Configure your studio bKash Merchant/Personal number and instructions in Admin Settings.',
-    Nagad: 'Configure your studio Nagad instructions in Admin Settings.',
+    bKash: 'Configure your studio bKash Personal number and instructions in Admin Settings.',
+    bkash_number: '',
+    Nagad: 'Configure your studio Nagad Personal number and instructions in Admin Settings.',
+    nagad_number: '',
     'Bank Transfer': 'Configure your studio bank account details in Admin Settings.',
-    'Cash on Delivery': 'Pay the required advance percentage via bKash or Nagad to confirm your order and prevent parcel returns. Pay the rest upon delivery.',
-    cod_advance_percent: '25',
+    'Cash on Delivery': 'Pay 50% advance via bKash or Nagad to confirm your order and prevent parcel returns. Pay the remaining 50% upon delivery.',
+    cod_advance_percent: '50',
   },
   about_story:
     "Baby Memory began at a sunlit cutting table with a simple wish: that the tiniest outfits of a child's first year should never stay sealed away in storage boxes. Our tailors gently stabilize delicate cottons, muslins, and knits from the actual clothes your baby wore, transforming them into soft, heirloom blankets built to last for generations.",
@@ -316,11 +318,25 @@ export function formatMoney(amount: number, currency = 'BDT', lang: 'en' | 'bn' 
 export function getCodAdvancePercent(settings?: Pick<SiteSettings, 'payment_instructions'> | null): number {
   const raw = settings?.payment_instructions?.cod_advance_percent;
   if (raw === undefined || raw === null || String(raw).trim() === '') {
-    return 25;
+    return 50;
   }
   const num = Number(raw);
-  if (!Number.isFinite(num)) return 25;
+  if (!Number.isFinite(num)) return 50;
   return Math.max(0, Math.min(100, Math.round(num)));
+}
+
+export function getPaymentPersonalNumber(
+  settings: Pick<SiteSettings, 'payment_instructions'> | null | undefined,
+  channel: 'bKash' | 'Nagad'
+): string {
+  const instr = settings?.payment_instructions;
+  const direct = channel === 'bKash' ? instr?.bkash_number : instr?.nagad_number;
+  if (direct && String(direct).trim()) {
+    return String(direct).trim();
+  }
+  const text = String(instr?.[channel] || '');
+  const match = text.match(/(?:\+?88)?01[3-9]\d{8}/);
+  return match ? match[0] : '';
 }
 
 export const PRODUCT_BN_MAP: Record<string, { title: string; subtitle: string; description: string; category: string }> = {

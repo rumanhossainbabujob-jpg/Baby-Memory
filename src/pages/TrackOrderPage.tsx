@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search, CheckCircle2, Truck, AlertCircle, Upload } from 'lucide-react';
+import { Search, CheckCircle2, Truck, AlertCircle } from 'lucide-react';
 import type { HealthStatus, PageRoute, PaymentMethod, SiteSettings, TrackedOrder } from '../types';
 import { ORDER_TIMELINE_STEPS, formatMoney } from '../data/editorialDefaults';
+import { MobileWalletPaymentBox } from '../components/MobileWalletPaymentBox';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export function TrackOrderPage({
@@ -39,11 +40,6 @@ export function TrackOrderPage({
   const [courierMessage, setCourierMessage] = useState('');
 
   const [payMethod, setPayMethod] = useState<PaymentMethod>('bKash');
-  const [senderNumber, setSenderNumber] = useState('');
-  const [trxId, setTrxId] = useState('');
-  const [proofPath, setProofPath] = useState('');
-  const [paySaving, setPaySaving] = useState(false);
-  const [payMessage, setPayMessage] = useState('');
 
   const fetchTrackedOrder = useCallback(async (overrideCode?: string, overridePhone?: string) => {
     const targetCode = (overrideCode ?? orderCode).trim();
@@ -124,48 +120,6 @@ export function TrackOrderPage({
       setCourierMessage((err as Error).message);
     } finally {
       setCourierSaving(false);
-    }
-  };
-
-  const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/uploads/payment-proof', { method: 'POST', body: formData });
-    const data = await res.json();
-    if (res.ok) setProofPath(data.path);
-  };
-
-  const handlePaymentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPayMessage('');
-    setPaySaving(true);
-    try {
-      const res = await fetch('/api/orders/submit-payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderCode: tracked?.order_code || orderCode,
-          phone,
-          paymentMethod: payMethod,
-          senderNumber,
-          transactionId: trxId,
-          proofPath,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit payment details.');
-      setPayMessage(
-        lang === 'bn'
-          ? 'পেমেন্ট তথ্য ম্যানুয়াল যাচাইয়ের জন্য জমা হয়েছে।'
-          : 'Payment reference submitted for manual Admin verification.'
-      );
-      await fetchTrackedOrder();
-    } catch (err) {
-      setPayMessage((err as Error).message);
-    } finally {
-      setPaySaving(false);
     }
   };
 
@@ -373,56 +327,50 @@ export function TrackOrderPage({
               </button>
             </form>
 
-            <form
-              onSubmit={handlePaymentSubmit}
-              className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-4"
-            >
-              <h3 className="font-display text-2xl font-semibold text-[#3C3035]">
-                {t.track.submitPaymentTitle}
-              </h3>
-              <p className="text-xs text-[#5E4F56]">
-                {t.track.currentPayStatus} <strong className="text-[#3C3035]">{translateStatus(tracked.payment_status)}</strong>. {t.track.manualVerifyNote}
-              </p>
-              <select
-                value={payMethod}
-                onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                className="w-full px-3.5 py-2 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl"
-              >
-                <option value="bKash">bKash</option>
-                <option value="Nagad">Nagad</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-              </select>
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  value={senderNumber}
-                  onChange={(e) => setSenderNumber(e.target.value)}
-                  placeholder={t.track.senderPlaceholder}
-                  className="w-full px-3.5 py-2 text-sm bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl"
+            <div className="space-y-4">
+              {tracked.payment_status === 'Verified' ? (
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-6 space-y-2 text-xs text-emerald-900">
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'bn'
+                        ? 'পেমেন্ট অনুমোদিত হয়েছে (Payment Approved)'
+                        : 'Payment Approved & Verified'}
+                    </span>
+                  </div>
+                  <p>
+                    {lang === 'bn' ? 'বর্তমান অর্ডার অবস্থা:' : 'Current Order Status:'}{' '}
+                    <strong>{translateStatus(tracked.status)}</strong>
+                  </p>
+                </div>
+              ) : tracked.payment_status === 'Pending Verification' ? (
+                <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 space-y-2 text-xs">
+                  <h3 className="font-display text-2xl font-semibold text-[#3C3035]">
+                    {t.track.submitPaymentTitle}
+                  </h3>
+                  <p className="text-[#5E4F56]">
+                    {t.track.currentPayStatus}{' '}
+                    <strong className="text-[#C97891]">{translateStatus(tracked.payment_status)}</strong> ·{' '}
+                    {translateStatus(tracked.status)}
+                  </p>
+                </div>
+              ) : (
+                <MobileWalletPaymentBox
+                  settings={settings}
+                  orderCode={tracked.order_code}
+                  customerPhone={phone}
+                  totalAmount={tracked.total_amount}
+                  currency={tracked.currency}
+                  channel={payMethod}
+                  onChannelChange={setPayMethod}
+                  allowedChannels={['bKash', 'Nagad', 'Bank Transfer']}
+                  interactive={true}
+                  onPaymentSubmitted={async () => {
+                    await fetchTrackedOrder();
+                  }}
                 />
-                <input
-                  type="text"
-                  required
-                  value={trxId}
-                  onChange={(e) => setTrxId(e.target.value)}
-                  placeholder={t.track.trxPlaceholder}
-                  className="w-full px-3.5 py-2 text-sm font-mono bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl"
-                />
-              </div>
-              <label className="flex items-center justify-between px-3.5 py-2 rounded-xl border border-dashed border-[#E8A6B7] bg-[#FFF8FA] text-xs cursor-pointer">
-                <span>{proofPath ? t.track.proofAttached : t.track.attachProof}</span>
-                <Upload className="w-4 h-4 text-[#C97891]" />
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleProofUpload} className="hidden" />
-              </label>
-              {payMessage && <p className="text-xs text-[#C97891]">{payMessage}</p>}
-              <button
-                type="submit"
-                disabled={paySaving}
-                className="w-full py-2.5 rounded-full bg-[#E8A6B7] hover:bg-[#C97891] text-[#3C3035] hover:text-white text-xs font-semibold cursor-pointer"
-              >
-                {paySaving ? t.track.savingCourier : t.track.submitVerifyBtn}
-              </button>
-            </form>
+              )}
+            </div>
           </div>
         </div>
       )}

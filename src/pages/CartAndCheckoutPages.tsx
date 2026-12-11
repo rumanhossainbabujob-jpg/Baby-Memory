@@ -23,6 +23,7 @@ import type {
 import { formatMoney, getCodAdvancePercent } from '../data/editorialDefaults';
 import { useLanguage } from '../i18n/LanguageContext';
 import { SafeImage } from '../components/SafeImage';
+import { MobileWalletPaymentBox } from '../components/MobileWalletPaymentBox';
 import { getBrowserSupabase } from '../lib/supabase';
 
 export function CartDrawer({
@@ -554,10 +555,6 @@ export function CheckoutPage({
       setError(lang === 'bn' ? 'দয়া করে পোশাক পাঠানো এবং শর্তাবলী উভয়টি স্বীকার করুন।' : 'Please acknowledge both the baby clothes mailing requirement and terms.');
       return;
     }
-    if (requiresCodAdvance && (!senderNumber.trim() || (!transactionId.trim() && !proofPath))) {
-      setError(t.cartCheckout.codRequiredTrx);
-      return;
-    }
 
     setSubmitting(true);
     try {
@@ -1001,89 +998,135 @@ export function CheckoutPage({
 
           <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-8 space-y-5">
             <h2 className="font-display text-2xl font-semibold text-[#3C3035]">{t.cartCheckout.sec2}</h2>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {(['bKash', 'Nagad', 'Bank Transfer', 'Cash on Delivery'] as PaymentMethod[]).map((method) => (
-                <button
-                  key={method}
-                  type="button"
-                  onClick={() => setPaymentMethod(method)}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                    paymentMethod === method
-                      ? 'bg-[#E8A6B7] border-[#C97891] text-[#3C3035]'
-                      : 'bg-[#FFF8FA] border-[#F0DDE3] text-[#5E4F56]'
-                  }`}
-                >
-                  {method}
-                </button>
-              ))}
+              {(['bKash', 'Nagad', 'Bank Transfer', 'Cash on Delivery'] as PaymentMethod[]).map((method) => {
+                const selected = paymentMethod === method;
+                const activeClasses =
+                  method === 'bKash'
+                    ? 'bg-[#FDF2F7] border-[#E2136E] text-[#E2136E]'
+                    : method === 'Nagad'
+                      ? 'bg-[#FFF6F2] border-[#ED1C24] text-[#D8232A]'
+                      : 'bg-[#F7DDE5] border-[#C97891] text-[#3C3035]';
+                const subTag =
+                  method === 'Cash on Delivery'
+                    ? lang === 'bn'
+                      ? `${codAdvancePercent}% অগ্রিম`
+                      : `${codAdvancePercent}% Advance`
+                    : lang === 'bn'
+                      ? '১০০% সম্পূর্ণ পেমেন্ট'
+                      : '100% Full Payment';
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    onClick={() => setPaymentMethod(method)}
+                    className={`py-2.5 px-3 rounded-xl border-2 text-left transition-colors cursor-pointer ${
+                      selected
+                        ? activeClasses
+                        : 'bg-[#FFF8FA] border-[#F0DDE3] text-[#5E4F56] hover:border-[#E8A6B7]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold leading-tight">{method}</div>
+                    <div className="text-[10px] opacity-85 mt-0.5 font-medium">{subTag}</div>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl p-4 text-xs text-[#3C3035] leading-relaxed space-y-2">
-              <p className="font-semibold">{paymentMethod} {t.cartCheckout.instructionsTitle}</p>
-              <p className="text-[#5E4F56]">
-                {settings.payment_instructions?.[paymentMethod] || ''}
+            {/* Clear Bangla Note explaining Full Payment vs 50% COD Advance */}
+            <div className="rounded-xl bg-[#FFF8FA] border border-[#E8A6B7] p-4 text-xs leading-relaxed text-[#3C3035] space-y-1">
+              <p className="font-bold text-[#C97891]">
+                {lang === 'bn' ? 'গুরুত্বপূর্ণ পেমেন্ট নোট:' : 'Payment Policy Note (বাংলা নোট):'}
               </p>
-              {requiresCodAdvance && (
-                <div className="mt-3 pt-3 border-t border-[#F0DDE3] space-y-3">
+              <p>
+                সরাসরি <strong>bKash</strong> বা <strong>Nagad</strong> সিলেক্ট করলে মোট বিলের{' '}
+                <strong>সম্পূর্ণ ১০০% টাকা</strong> অগ্রিম পাঠাতে হবে। আর{' '}
+                <strong>Cash on Delivery (COD)</strong> সিলেক্ট করলে অর্ডার কনফার্ম করতে{' '}
+                <strong>{codAdvancePercent}% অগ্রিম</strong> (bKash বা Nagad-এ) পাঠিয়ে বাকি{' '}
+                <strong>{100 - codAdvancePercent}%</strong> ডেলিভারির সময় পরিশোধ করতে হবে।
+              </p>
+            </div>
+
+            {requiresCodAdvance && (
+              <div className="rounded-xl bg-[#FFF8FA] border border-[#F0DDE3] p-4 space-y-3 text-xs">
+                <div>
+                  <p className="font-semibold text-[#C97891]">
+                    {t.cartCheckout.codAdvanceNoticeTitle} ({codAdvancePercent}%)
+                  </p>
+                  <p className="text-[#5E4F56] mt-0.5">{t.cartCheckout.codAdvanceNoticeDesc}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 bg-white border border-[#E8A6B7] rounded-xl p-3">
                   <div>
-                    <p className="font-semibold text-[#C97891]">
-                      {t.cartCheckout.codAdvanceNoticeTitle} ({codAdvancePercent}%)
+                    <p className="text-[11px] text-[#5E4F56]">
+                      {t.cartCheckout.codAdvanceNow} ({codAdvancePercent}%)
                     </p>
-                    <p className="text-[#5E4F56] mt-0.5">{t.cartCheckout.codAdvanceNoticeDesc}</p>
+                    <p className="font-semibold text-sm text-[#C97891] tabular-nums">
+                      {formatMoney(codAdvanceAmount, settings.currency, lang)}
+                    </p>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 bg-white border border-[#E8A6B7] rounded-xl p-3">
-                    <div>
-                      <p className="text-[11px] text-[#5E4F56]">
-                        {t.cartCheckout.codAdvanceNow} ({codAdvancePercent}%)
-                      </p>
-                      <p className="font-semibold text-sm text-[#C97891] tabular-nums">
-                        {formatMoney(codAdvanceAmount, settings.currency, lang)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#5E4F56]">{t.cartCheckout.codDueOnDelivery}</p>
-                      <p className="font-semibold text-sm text-[#3C3035] tabular-nums">
-                        {formatMoney(codRemainingAmount, settings.currency, lang)}
-                      </p>
-                    </div>
+                  <div>
+                    <p className="text-[11px] text-[#5E4F56]">{t.cartCheckout.codDueOnDelivery}</p>
+                    <p className="font-semibold text-sm text-[#3C3035] tabular-nums">
+                      {formatMoney(codRemainingAmount, settings.currency, lang)}
+                    </p>
                   </div>
-                  <div className="space-y-1.5">
-                    <p className="font-semibold text-[#3C3035]">{t.cartCheckout.codAdvanceChannel}</p>
-                    <div className="flex gap-2">
-                      {(['bKash', 'Nagad'] as const).map((ch) => (
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-[#3C3035]">{t.cartCheckout.codAdvanceChannel}</p>
+                  <div className="flex gap-2">
+                    {(['bKash', 'Nagad'] as const).map((ch) => {
+                      const active = codAdvanceChannel === ch;
+                      const styleCls =
+                        ch === 'bKash'
+                          ? active
+                            ? 'bg-[#E2136E] border-[#E2136E] text-white'
+                            : 'bg-white border-[#E2136E]/40 text-[#E2136E]'
+                          : active
+                            ? 'bg-[#ED1C24] border-[#ED1C24] text-white'
+                            : 'bg-white border-[#ED1C24]/40 text-[#D8232A]';
+                      return (
                         <button
                           key={ch}
                           type="button"
                           onClick={() => setCodAdvanceChannel(ch)}
-                          className={`px-4 py-1.5 rounded-full border text-xs font-semibold cursor-pointer ${
-                            codAdvanceChannel === ch
-                              ? 'bg-[#E8A6B7] border-[#C97891] text-[#3C3035]'
-                              : 'bg-white border-[#F0DDE3] text-[#5E4F56]'
-                          }`}
+                          className={`px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${styleCls}`}
                         >
                           {ch}
                         </button>
-                      ))}
-                    </div>
-                    <p className="text-[11px] text-[#5E4F56] pt-1">
-                      {settings.payment_instructions?.[codAdvanceChannel] || ''}
-                    </p>
+                      );
+                    })}
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+
+            <MobileWalletPaymentBox
+              settings={settings}
+              totalAmount={grandTotal}
+              currency={settings.currency}
+              channel={paymentMethod === 'Cash on Delivery' ? codAdvanceChannel : paymentMethod}
+              isCodAdvance={requiresCodAdvance}
+              codAdvancePercent={codAdvancePercent}
+              payableAmount={requiresCodAdvance ? codAdvanceAmount : grandTotal}
+              remainingAmount={requiresCodAdvance ? codRemainingAmount : 0}
+              interactive={false}
+            />
 
             {(paymentMethod !== 'Cash on Delivery' || requiresCodAdvance) && (
-              <div className="space-y-4">
+              <div className="space-y-4 pt-1">
+                <p className="text-xs text-[#5E4F56]">
+                  {lang === 'bn'
+                    ? 'আপনি এখনই ট্রানজেকশন আইডি ও স্ক্রিনশট দিতে পারেন অথবা অর্ডার সাবমিট করার সাথে সাথেই পরবর্তী পেজে জমা দিতে পারবেন।'
+                    : 'Optional now: fill in your Sender Number & TrxID below, or submit your order first and pay immediately on the confirmation screen.'}
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">
                       {t.cartCheckout.senderAcc}
-                      {requiresCodAdvance ? ' *' : ''}
                     </label>
                     <input
                       type="text"
-                      required={requiresCodAdvance}
                       value={senderNumber}
                       onChange={(e) => setSenderNumber(e.target.value)}
                       placeholder="01XXXXXXXXX"
@@ -1093,15 +1136,13 @@ export function CheckoutPage({
                   <div>
                     <label className="block text-xs font-semibold text-[#3C3035] mb-1.5">
                       {t.cartCheckout.trxId}
-                      {requiresCodAdvance ? ' *' : ''}
                     </label>
                     <input
                       type="text"
-                      required={requiresCodAdvance && !proofPath}
                       value={transactionId}
                       onChange={(e) => setTransactionId(e.target.value)}
                       placeholder="e.g. 9HG42KL8M"
-                      className="w-full px-4 py-2.5 text-sm font-mono bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
+                      className="w-full px-4 py-2.5 text-sm font-mono uppercase bg-[#FFF8FA] border border-[#F0DDE3] rounded-xl focus:outline-none focus:border-[#C97891]"
                     />
                   </div>
                 </div>
@@ -1327,6 +1368,25 @@ export function OrderConfirmationPage({
   onNavigate: (route: PageRoute) => void;
 }) {
   const { lang, t, translateStatus } = useLanguage();
+  const [payStatus, setPayStatus] = useState(confirmation?.paymentStatus || 'Unpaid');
+  const [selectedChannel, setSelectedChannel] = useState<PaymentMethod>(() => {
+    if (confirmation?.codAdvanceChannel === 'Nagad') return 'Nagad';
+    if (confirmation?.paymentMethod === 'Nagad') return 'Nagad';
+    if (confirmation?.paymentMethod === 'Bank Transfer') return 'Bank Transfer';
+    return 'bKash';
+  });
+
+  useEffect(() => {
+    if (!confirmation) return;
+    setPayStatus(confirmation.paymentStatus || 'Unpaid');
+    if (confirmation.codAdvanceChannel === 'Nagad' || confirmation.paymentMethod === 'Nagad') {
+      setSelectedChannel('Nagad');
+    } else if (confirmation.paymentMethod === 'Bank Transfer') {
+      setSelectedChannel('Bank Transfer');
+    } else {
+      setSelectedChannel('bKash');
+    }
+  }, [confirmation]);
 
   if (!confirmation) {
     return (
@@ -1343,9 +1403,20 @@ export function OrderConfirmationPage({
     );
   }
 
+  const isCodOrder = confirmation.paymentMethod === 'Cash on Delivery';
+  const codPct = confirmation.codAdvancePercent || getCodAdvancePercent(settings);
+  const codPayNow =
+    isCodOrder && Number(confirmation.codAdvanceAmount || 0) > 0
+      ? Number(confirmation.codAdvanceAmount)
+      : isCodOrder && codPct > 0
+        ? Math.round((confirmation.totalAmount * codPct) / 100)
+        : confirmation.totalAmount;
+  const codRemaining = Math.max(0, confirmation.totalAmount - codPayNow);
+  const needsPaymentSubmission = payStatus === 'Unpaid' || payStatus === 'Rejected';
+
   return (
     <div className="max-w-3xl mx-auto px-6 sm:px-8 py-14 sm:py-18">
-      <div className="bg-white border border-[#F0DDE3] rounded-2xl p-8 sm:p-10 space-y-7">
+      <div className="bg-white border border-[#F0DDE3] rounded-2xl p-6 sm:p-10 space-y-7">
         <div className="flex items-start gap-4">
           <div className="w-12 h-12 rounded-full bg-[#F7DDE5] flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-6 h-6 text-[#C97891]" />
@@ -1371,22 +1442,60 @@ export function OrderConfirmationPage({
           </div>
           <div>
             <p className="text-xs text-[#5E4F56]">{t.cartCheckout.paymentStatus}</p>
-            <p className="font-semibold text-[#3C3035] mt-0.5">{translateStatus(confirmation.paymentStatus)}</p>
+            <p className="font-semibold text-[#3C3035] mt-0.5">{translateStatus(payStatus)}</p>
           </div>
         </div>
 
-        {Boolean(confirmation.codAdvanceAmount && confirmation.codAdvanceAmount > 0) && (
-          <div className="rounded-xl bg-[#FFF8FA] border border-[#F0DDE3] px-5 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-[#5E4F56]">{t.cartCheckout.codAdvanceNow} ({confirmation.codAdvancePercent}% · {confirmation.codAdvanceChannel || 'bKash/Nagad'})</span>
-              <p className="font-semibold text-sm text-[#C97891] tabular-nums mt-0.5">
-                {formatMoney(Number(confirmation.codAdvanceAmount), confirmation.currency, lang)}
+        {needsPaymentSubmission ? (
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <h2 className="font-display text-2xl font-semibold text-[#3C3035]">
+                {isCodOrder
+                  ? lang === 'bn'
+                    ? `এখনই ${codPct}% অগ্রিম পেমেন্ট সম্পন্ন করুন`
+                    : `Complete Your ${codPct}% COD Advance Payment`
+                  : lang === 'bn'
+                    ? 'এখনই আপনার পেমেন্ট সম্পন্ন করে TrxID ও স্ক্রিনশট দিন'
+                    : 'Complete Payment & Submit TrxID / Proof'}
+              </h2>
+              <p className="text-xs text-[#5E4F56]">
+                {lang === 'bn'
+                  ? 'টাকা পাঠিয়ে নিচে প্রেরকের নম্বর, TrxID এবং পেমেন্ট স্ক্রিনশট দিলে তা আপনার অর্ডার হিস্টোরিতে সংরক্ষিত হবে।'
+                  : 'Send money to the Personal number below and enter your Sender Number, TrxID & proof image to save it with your order.'}
               </p>
             </div>
-            <div>
-              <span className="text-[#5E4F56]">{t.cartCheckout.codDueOnDelivery}</span>
-              <p className="font-semibold text-sm text-[#3C3035] tabular-nums mt-0.5">
-                {formatMoney(Number(confirmation.codRemainingAmount || 0), confirmation.currency, lang)}
+            <MobileWalletPaymentBox
+              settings={settings}
+              orderCode={confirmation.orderCode}
+              customerPhone={confirmation.customerPhone}
+              totalAmount={confirmation.totalAmount}
+              currency={confirmation.currency}
+              channel={selectedChannel}
+              onChannelChange={setSelectedChannel}
+              allowedChannels={isCodOrder ? ['bKash', 'Nagad'] : ['bKash', 'Nagad', 'Bank Transfer']}
+              isCodAdvance={isCodOrder && codPct > 0}
+              codAdvancePercent={codPct}
+              payableAmount={isCodOrder ? codPayNow : confirmation.totalAmount}
+              remainingAmount={isCodOrder ? codRemaining : 0}
+              interactive={true}
+              onPaymentSubmitted={(res) => {
+                setPayStatus(res.paymentStatus || 'Pending Verification');
+              }}
+            />
+          </div>
+        ) : (
+          <div className="rounded-xl bg-[#FFF8FA] border border-[#E8A6B7] px-5 py-4 text-xs text-[#3C3035] flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-[#C97891] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                {lang === 'bn'
+                  ? 'আপনার পেমেন্ট তথ্য সংরক্ষিত হয়েছে (যাচাইয়ের অপেক্ষায়)।'
+                  : 'Your payment reference & proof are saved with this order (Pending Admin Verification).'}
+              </p>
+              <p className="text-[#5E4F56]">
+                {lang === 'bn'
+                  ? 'অ্যাডমিন পেমেন্ট অনুমোদন করলে অর্ডার ইতিহাসে পেমেন্ট ও কাজের সর্বশেষ অবস্থা দেখা যাবে।'
+                  : 'Once approved by Studio Admin, your Order History will show Payment Approved along with your live order stage.'}
               </p>
             </div>
           </div>

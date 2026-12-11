@@ -13,6 +13,7 @@ import {
   PackageCheck,
   Ticket,
   LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import type { HealthStatus, PageRoute, SiteSettings } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -28,6 +29,7 @@ interface LayoutProps {
   health: HealthStatus;
   memberUser?: { email: string; fullName?: string } | null;
   memberAvatarUrl?: string;
+  isAdmin?: boolean;
   onMemberSignOut?: () => void;
 }
 
@@ -41,6 +43,7 @@ export function Layout({
   health,
   memberUser,
   memberAvatarUrl,
+  isAdmin = false,
   onMemberSignOut,
 }: LayoutProps) {
   const { lang, setLang, t } = useLanguage();
@@ -137,6 +140,7 @@ export function Layout({
 
           <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#5E4F56]">
             {[
+              { label: t.nav.home, route: 'home' as PageRoute },
               { label: t.nav.shop, route: 'shop' as PageRoute },
             ].map((item) => {
               const active = currentRoute === item.route;
@@ -213,6 +217,21 @@ export function Layout({
                 </button>
               );
             })}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleNavClick('admin')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  currentRoute === 'admin' || currentRoute === 'admin-quick-order'
+                    ? 'bg-[#3C3035] text-white'
+                    : 'bg-[#F7DDE5] hover:bg-[#E8A6B7] text-[#3C3035]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C97891]" />
+                <span>{t.nav.admin}</span>
+              </button>
+            )}
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -309,6 +328,16 @@ export function Layout({
                     <Ticket className="w-4 h-4 text-[#C97891]" />
                     <span>{t.nav.getCoupon}</span>
                   </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleNavClick('admin')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#C97891] bg-[#FFF8FA] hover:bg-[#F7DDE5] cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-[#C97891]" />
+                      <span>{t.nav.admin}</span>
+                    </button>
+                  )}
                   {memberUser && onMemberSignOut && (
                     <button
                       type="button"
@@ -369,6 +398,7 @@ export function Layout({
 
             <div className="space-y-1">
               {[
+                { label: t.nav.home, route: 'home' as PageRoute },
                 { label: t.nav.shop, route: 'shop' as PageRoute },
                 { label: t.nav.trackOrder, route: 'track-order' as PageRoute },
                 { label: t.nav.getCoupon, route: 'coupons' as PageRoute },
@@ -377,6 +407,7 @@ export function Layout({
                   label: memberUser ? `${t.nav.profile} (${memberFirstName})` : `${t.nav.signIn} / ${t.account.registerTab}`,
                   route: 'account' as PageRoute,
                 },
+                ...(isAdmin ? [{ label: t.nav.admin, route: 'admin' as PageRoute }] : []),
               ].map((item) => (
                 <button
                   key={item.route}

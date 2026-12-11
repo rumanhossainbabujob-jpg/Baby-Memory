@@ -131,6 +131,7 @@ export default function App() {
   const [memberProfile, setMemberProfile] = useState<UserProfile | null>(null);
   const [memberAvatarUrl, setMemberAvatarUrl] = useState('');
   const [memberCoupons, setMemberCoupons] = useState<UserCouponItem[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [preselectedCouponCode, setPreselectedCouponCode] = useState('');
   const [exploredShop, setExploredShop] = useState(() => {
     const initial = getRouteFromLocation();
@@ -174,6 +175,7 @@ export default function App() {
       setMemberUser(null);
       setMemberProfile(null);
       setMemberCoupons([]);
+      setIsAdmin(false);
       return;
     }
 
@@ -184,6 +186,7 @@ export default function App() {
       setMemberUser(null);
       setMemberProfile(null);
       setMemberCoupons([]);
+      setIsAdmin(false);
       return;
     }
 
@@ -200,14 +203,20 @@ export default function App() {
     });
 
     try {
-      const [profRes, rewardRes] = await Promise.all([
+      const [profRes, rewardRes, adminOk] = await Promise.all([
         fetch('/api/account/profile', {
           headers: { Authorization: `Bearer ${token}` },
         }).then((r) => r.json()),
         fetch('/api/rewards/tasks', {
           headers: { Authorization: `Bearer ${token}` },
         }).then((r) => r.json()),
+        fetch('/api/admin/me', {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then((r) => r.ok)
+          .catch(() => false),
       ]);
+      setIsAdmin(Boolean(adminOk));
       if (profRes?.profile) {
         setMemberProfile(profRes.profile);
         if (profRes.profile.full_name) {
@@ -240,6 +249,7 @@ export default function App() {
     setMemberProfile(null);
     setMemberAvatarUrl('');
     setMemberCoupons([]);
+    setIsAdmin(false);
     setPreselectedCouponCode('');
     if (route === 'account' || route === 'order-history') {
       navigate('home');
@@ -444,6 +454,7 @@ export default function App() {
         health={health}
         memberUser={memberUser}
         memberAvatarUrl={memberAvatarUrl}
+        isAdmin={isAdmin}
         onMemberSignOut={handleMemberSignOut}
       >
         {route === 'home' && (
@@ -583,6 +594,7 @@ export default function App() {
             initialTab={route === 'admin-quick-order' ? 'quick-order' : 'dashboard'}
             onNavigate={navigate}
             onRefreshStorefront={loadStorefront}
+            onAdminAuthChange={setIsAdmin}
           />
         )}
 
