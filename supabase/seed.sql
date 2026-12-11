@@ -65,7 +65,7 @@ on conflict (product_id, size_code) do nothing;
 
 insert into public.homepage_slides (title, description, cta_label, cta_target, image_url, sort_order, is_active)
 values
-  ('Your Baby''s Clothes, Forever Memories.', 'Turn precious little outfits into a beautiful handmade memory blanket.', 'Create Your Blanket', 'custom', '/src/assets/images/hero_memory_blanket_1796405723790.jpg', 1, true),
+  ('Your Baby''s Clothes, Forever Memories.', 'Turn precious little outfits into a beautiful handmade memory blanket.', 'Explore Collection', 'shop', '/src/assets/images/hero_memory_blanket_1796405723790.jpg', 1, true),
   ('Every Little Outfit Has a Story.', 'Preserve the memories of your baby''s earliest days.', 'Explore Collection', 'shop', '/src/assets/images/hero_baby_outfits_1796405723366.jpg', 2, true),
   ('Handmade With Love.', 'Carefully crafted using your baby''s own clothing.', 'How It Works', 'how-it-works', '/src/assets/images/hero_artisan_stitching_1796405724182.jpg', 3, true),
   ('A Memory That Lasts Forever.', 'Transform meaningful little clothes into something special.', 'Order Now', 'shop', '/src/assets/images/hero_heirloom_nursery_1796405724101.jpg', 4, true);

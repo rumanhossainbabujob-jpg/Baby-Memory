@@ -43,7 +43,6 @@ export function HeroSlider({ slides, onNavigate }: HeroSliderProps) {
   };
 
   const mapCtaToRoute = (target: string): PageRoute => {
-    if (target === 'custom') return 'custom';
     if (target === 'how-it-works') return 'how-it-works';
     if (target === 'shop') return 'shop';
     return 'shop';

@@ -188,10 +188,10 @@ export function HomePage({
                 <div className="pt-2 flex gap-3">
                   <button
                     type="button"
-                    onClick={() => onNavigate('custom')}
+                    onClick={() => onNavigate('shop')}
                     className="flex-1 bg-[#3C3035] hover:bg-[#C97891] text-white text-xs font-semibold py-3 px-4 rounded-full transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {t.home.startCustom}
+                    {t.home.exploreAll}
                   </button>
                   <button
                     type="button"

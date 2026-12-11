@@ -55,10 +55,10 @@ export function HowItWorksPage({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate('custom')}
+            onClick={() => onNavigate('shop')}
             className="px-6 py-3 rounded-full bg-[#3C3035] text-white text-xs font-semibold cursor-pointer"
           >
-            {t.home.startCustom}
+            {t.home.exploreAll}
           </button>
         </div>
       </div>
@@ -263,7 +263,7 @@ export function AboutPage({
           </p>
           <button
             type="button"
-            onClick={() => onNavigate('custom')}
+            onClick={() => onNavigate('shop')}
             className="px-6 py-3 rounded-full bg-[#E8A6B7] hover:bg-[#C97891] text-[#3C3035] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             {t.editorial.aboutCta}

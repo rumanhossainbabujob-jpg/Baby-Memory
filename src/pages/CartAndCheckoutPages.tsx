@@ -195,13 +195,6 @@ export function CartPage({
             >
               {t.cartCheckout.browseBtn}
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('custom')}
-              className="px-6 py-3 rounded-full bg-[#3C3035] text-white text-xs font-semibold cursor-pointer"
-            >
-              {t.cartCheckout.customBtn}
-            </button>
           </div>
         </div>
       ) : (
@@ -236,7 +229,7 @@ export function CartPage({
                         {[
                           item.customDesign.babyName,
                           item.customDesign.preferredColor,
-                          item.customDesign.clothesCount && `${item.customDesign.clothesCount} ${t.custom.pieces}`,
+                          item.customDesign.clothesCount && `${item.customDesign.clothesCount} ${t.home.outfitsUnit}`,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -1122,7 +1115,7 @@ export function CheckoutPage({
                     <Upload className="w-3.5 h-3.5 text-[#C97891]" />
                     <span>
                       {uploadingProof
-                        ? t.custom.uploading
+                        ? t.cartCheckout.uploading
                         : proofPath
                           ? t.cartCheckout.proofUploaded
                           : t.cartCheckout.uploadProof}

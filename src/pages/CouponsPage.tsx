@@ -24,7 +24,7 @@ export function CouponsPage({
   accessToken,
   memberUser,
   exploredShop,
-  designedCustom,
+  viewedStudioGuide,
   hasCartItems,
   onSelectCouponForCheckout,
   onWalletUpdated,
@@ -35,7 +35,7 @@ export function CouponsPage({
   accessToken: string;
   memberUser: { id: string; email: string; fullName?: string } | null;
   exploredShop: boolean;
-  designedCustom: boolean;
+  viewedStudioGuide: boolean;
   hasCartItems: boolean;
   onSelectCouponForCheckout: (code: string, goCheckout: boolean) => void;
   onWalletUpdated: (wallet: UserCouponItem[]) => void;
@@ -82,10 +82,10 @@ export function CouponsPage({
     return tasks.map((task) => {
       let eligible = task.eligible;
       if (task.requirement === 'explore') eligible = Boolean(exploredShop);
-      if (task.requirement === 'custom_plan') eligible = Boolean(designedCustom);
+      if (task.requirement === 'studio_guide') eligible = Boolean(viewedStudioGuide);
       return { ...task, eligible };
     });
-  }, [tasks, exploredShop, designedCustom]);
+  }, [tasks, exploredShop, viewedStudioGuide]);
 
   const visibleTasks = useMemo(() => {
     if (filter === 'all') return enrichedTasks;
@@ -109,7 +109,7 @@ export function CouponsPage({
         },
         body: JSON.stringify({
           taskKey: task.task_key,
-          clientProgress: { exploredShop, designedCustom },
+          clientProgress: { exploredShop, viewedStudioGuide },
         }),
       });
       const data = await res.json();
@@ -330,13 +330,13 @@ export function CouponsPage({
                           {lang === 'bn' ? 'কালেকশন ঘুরে আনলক করুন →' : 'Visit Shop to Unlock →'}
                         </button>
                       )}
-                      {task.requirement === 'custom_plan' && (
+                      {task.requirement === 'studio_guide' && (
                         <button
                           type="button"
-                          onClick={() => onNavigate('custom')}
+                          onClick={() => onNavigate('how-it-works')}
                           className="w-full py-2.5 rounded-full bg-[#FFF8FA] border border-[#E8A6B7] hover:bg-[#F7DDE5] text-[#3C3035] text-xs font-semibold cursor-pointer"
                         >
-                          {lang === 'bn' ? 'কাস্টম বিল্ডার খুলুন →' : 'Open Custom Builder →'}
+                          {lang === 'bn' ? 'কীভাবে কাজ করে দেখুন →' : 'Read How It Works →'}
                         </button>
                       )}
                       {task.requirement === 'profile_complete' && (

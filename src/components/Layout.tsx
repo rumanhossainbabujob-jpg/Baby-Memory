@@ -138,7 +138,6 @@ export function Layout({
           <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#5E4F56]">
             {[
               { label: t.nav.shop, route: 'shop' as PageRoute },
-              { label: t.nav.customShort, route: 'custom' as PageRoute },
             ].map((item) => {
               const active = currentRoute === item.route;
               return (
@@ -371,7 +370,6 @@ export function Layout({
             <div className="space-y-1">
               {[
                 { label: t.nav.shop, route: 'shop' as PageRoute },
-                { label: t.nav.custom, route: 'custom' as PageRoute },
                 { label: t.nav.trackOrder, route: 'track-order' as PageRoute },
                 { label: t.nav.getCoupon, route: 'coupons' as PageRoute },
                 { label: t.nav.orderHistory, route: 'order-history' as PageRoute },
@@ -508,11 +506,6 @@ export function Layout({
               <li>
                 <button type="button" onClick={() => handleNavClick('shop')} className="hover:text-[#C97891] cursor-pointer">
                   {t.nav.shop}
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('custom')} className="hover:text-[#C97891] cursor-pointer">
-                  {t.nav.custom}
                 </button>
               </li>
               <li>

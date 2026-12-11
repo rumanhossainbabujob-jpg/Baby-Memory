@@ -2,7 +2,6 @@ export type PageRoute =
   | 'home'
   | 'shop'
   | 'product'
-  | 'custom'
   | 'how-it-works'
   | 'fabric-guide'
   | 'gallery'
@@ -305,7 +304,7 @@ export interface RewardTaskItem {
   discount_value: number;
   min_order_amount: number;
   valid_days: number;
-  requirement: 'instant' | 'explore' | 'custom_plan' | 'profile_complete' | 'monthly_order';
+  requirement: 'instant' | 'explore' | 'studio_guide' | 'profile_complete' | 'monthly_order';
   period_key: string;
   eligible: boolean;
   claimed: boolean;

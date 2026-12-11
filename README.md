@@ -30,8 +30,7 @@ Every blanket is stitched exclusively from the baby clothes parents send to our 
 ## Key Features
 
 ### Customer Storefront (`React 19 + Tailwind CSS v4`)
-- **Bilingual Experience (`EN` / `বাংলা`)**: Instant language toggle across catalog, customizer, checkout, member portal, order timeline, and footer.
-- **Custom Blanket Designer (`/custom-blanket`)**: Parents customize size, color palette, patchwork layout, embroidery name/date, baby clothes count, and upload a reference photo.
+- **Bilingual Experience (`EN` / `বাংলা`)**: Instant language toggle across catalog, checkout, member portal, order timeline, and footer.
 - **Account Registration, Login & Profile Settings (`/account`)**:
   - Automatic first-letter circular avatar next to the shopping bag, with optional browser-only photo upload (`localStorage`, never uploaded to server).
   - Saved delivery profile auto-fills checkout fields; supports password updates directly in Profile Settings.
@@ -82,7 +81,7 @@ Baby-Memory/
 │   ├── data/                   # Default studio copy, image constants & currency helpers
 │   ├── i18n/                   # Complete English & Bengali translation dictionaries
 │   ├── lib/                    # Browser Supabase client & browser-local avatar utility
-│   ├── pages/                  # Home, Shop, Customizer, Checkout, Account, Coupons, Track, Admin
+│   ├── pages/                  # Home, Shop, Checkout, Account, Coupons, Track, Admin
 │   └── assets/images/          # Brand & product showcase photography
 └── supabase/
     ├── migrations/             # Ordered PostgreSQL schema, RLS, storage, RPC, email & rewards SQL

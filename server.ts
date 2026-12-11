@@ -137,8 +137,8 @@ const REWARD_TASK_DEFINITIONS = [
     cadence: 'daily' as const,
     title_en: 'Daily Keepsake Explorer',
     title_bn: 'দৈনিক কালেকশন এক্সপ্লোরার',
-    description_en: 'Browse our Shop or Custom Blanket Builder today to unlock a fixed discount coupon.',
-    description_bn: 'কালেকশন বা কাস্টম কম্বল পেজ ঘুরে দেখেই আনলক করুন নির্দিষ্ট টাকা ছাড়ের কুপন।',
+    description_en: 'Browse our Memory Blanket Shop today to unlock a fixed discount coupon.',
+    description_bn: 'আজকে কালেকশন পেজ ঘুরে দেখেই আনলক করুন নির্দিষ্ট টাকা ছাড়ের কুপন।',
     discount_type: 'fixed' as const,
     discount_value: 150,
     min_order_amount: 2500,
@@ -159,17 +159,17 @@ const REWARD_TASK_DEFINITIONS = [
     requirement: 'instant' as const,
   },
   {
-    task_key: 'weekly_custom_plan',
+    task_key: 'weekly_studio_guide',
     cadence: 'weekly' as const,
-    title_en: 'Weekly Custom Blanket Planner',
-    title_bn: 'সাপ্তাহিক কাস্টম ডিজাইন টাস্ক',
-    description_en: 'Explore the Custom Blanket Builder this week to unlock a BDT 350 voucher.',
-    description_bn: 'এই সপ্তাহে কাস্টম কম্বল বিল্ডার ব্যবহার করলেই পাবেন ৩৫০ টাকা ছাড়ের ভাউচার।',
+    title_en: 'Weekly Studio Packing & Guide',
+    title_bn: 'সাপ্তাহিক স্টুডিও ও কাপড় গাইড টাস্ক',
+    description_en: 'Read How It Works or Fabric Sending Guide this week to unlock a BDT 350 voucher.',
+    description_bn: 'এই সপ্তাহে কীভাবে কাজ করে বা কাপড় পাঠানোর নিয়ম পেজ পড়লেই পাবেন ৩৫০ টাকা ছাড়ের ভাউচার।',
     discount_type: 'fixed' as const,
     discount_value: 350,
     min_order_amount: 3500,
     valid_days: 10,
-    requirement: 'custom_plan' as const,
+    requirement: 'studio_guide' as const,
   },
   {
     task_key: 'monthly_profile_pass',
@@ -337,7 +337,6 @@ async function startServer() {
     const publicPaths = [
       { path: '/', changefreq: 'weekly', priority: '1.0' },
       { path: '/shop', changefreq: 'weekly', priority: '0.9' },
-      { path: '/custom-blanket', changefreq: 'weekly', priority: '0.9' },
       { path: '/how-it-works', changefreq: 'monthly', priority: '0.8' },
       { path: '/fabric-guide', changefreq: 'monthly', priority: '0.8' },
       { path: '/gallery', changefreq: 'weekly', priority: '0.8' },
@@ -1391,7 +1390,7 @@ async function startServer() {
         tasks: REWARD_TASK_DEFINITIONS.map((task) => ({
           ...task,
           period_key: periods[task.cadence],
-          eligible: task.requirement === 'instant' || task.requirement === 'explore' || task.requirement === 'custom_plan',
+          eligible: task.requirement === 'instant' || task.requirement === 'explore' || task.requirement === 'studio_guide',
           claimed: false,
           claimed_code: null,
           claimed_at: null,
@@ -1514,10 +1513,10 @@ async function startServer() {
       const periodKey = periods[task.cadence];
 
       if (task.requirement === 'explore' && !clientProgress.exploredShop) {
-        return res.status(400).json({ error: 'Please visit Shop or Custom Builder first to complete this daily task.' });
+        return res.status(400).json({ error: 'Please visit the Shop page first to complete this daily task.' });
       }
-      if (task.requirement === 'custom_plan' && !clientProgress.designedCustom) {
-        return res.status(400).json({ error: 'Please open the Custom Blanket Builder first to complete this weekly task.' });
+      if (task.requirement === 'studio_guide' && !clientProgress.viewedStudioGuide) {
+        return res.status(400).json({ error: 'Please read How It Works or the Fabric Guide first to complete this weekly task.' });
       }
       if (task.requirement === 'profile_complete') {
         const { data: prof, error: profErr } = await sb

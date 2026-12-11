@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, ArrowLeft, Check, Package, ShieldCheck, Sparkles } from 'lucide-react';
+import { Search, ArrowLeft, Check, Package, ShieldCheck } from 'lucide-react';
 import type { BlanketSize, Category, PageRoute, Product, SiteSettings } from '../types';
 import { PRODUCT_BN_MAP, formatMoney } from '../data/editorialDefaults';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -10,7 +10,7 @@ interface ShopPageProps {
   categories: Category[];
   settings: SiteSettings;
   onSelectProduct: (product: Product) => void;
-  onNavigate: (route: PageRoute) => void;
+  onNavigate?: (route: PageRoute) => void;
 }
 
 export function ShopPage({
@@ -18,7 +18,6 @@ export function ShopPage({
   categories,
   settings,
   onSelectProduct,
-  onNavigate,
 }: ShopPageProps) {
   const { lang, t } = useLanguage();
   const [search, setSearch] = useState('');
@@ -61,15 +60,6 @@ export function ShopPage({
             {t.shop.subtitle}
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('custom')}
-          className="inline-flex items-center gap-2 bg-[#E8A6B7] hover:bg-[#C97891] text-[#3C3035] hover:text-white text-sm font-semibold px-6 py-3 rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{t.shop.designCustom}</span>
-        </button>
       </div>
 
       {/* Search & Filter Controls */}
@@ -212,7 +202,6 @@ interface ProductDetailsPageProps {
   settings: SiteSettings;
   onBack: () => void;
   onAddToCart: (product: Product, size: BlanketSize, includeEmbroidery: boolean, quantity: number) => void;
-  onCustomizeProduct: (product: Product, size: BlanketSize) => void;
 }
 
 export function ProductDetailsPage({
@@ -220,7 +209,6 @@ export function ProductDetailsPage({
   settings,
   onBack,
   onAddToCart,
-  onCustomizeProduct,
 }: ProductDetailsPageProps) {
   const { lang, t } = useLanguage();
   const images = product?.product_images || [];
@@ -433,16 +421,6 @@ export function ProductDetailsPage({
                 )}
               </button>
             </div>
-
-            {activeSize && (
-              <button
-                type="button"
-                onClick={() => onCustomizeProduct(product, activeSize)}
-                className="w-full border border-[#C97891] bg-[#FFF8FA] hover:bg-[#F7DDE5] text-[#3C3035] font-semibold text-sm py-3.5 px-6 rounded-full transition-colors cursor-pointer"
-              >
-                {t.shop.customizeCta}
-              </button>
-            )}
           </div>
 
           <div className="rounded-xl bg-[#F7DDE5]/55 border border-[#F0DDE3] p-4 flex items-start gap-3">

@@ -22,7 +22,6 @@ import {
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { ProductDetailsPage, ShopPage } from './pages/ShopAndProductPages';
-import { CustomBlanketPage } from './pages/CustomBlanketPage';
 import {
   CartDrawer,
   CartPage,
@@ -52,8 +51,6 @@ const PATH_TO_ROUTE: Record<string, PageRoute> = {
   '/': 'home',
   '/shop': 'shop',
   '/product': 'product',
-  '/custom': 'custom',
-  '/custom-blanket': 'custom',
   '/how-it-works': 'how-it-works',
   '/fabric-guide': 'fabric-guide',
   '/gallery': 'gallery',
@@ -80,7 +77,6 @@ const ROUTE_TO_PATH: Record<PageRoute, string> = {
   home: '/',
   shop: '/shop',
   product: '/product',
-  custom: '/custom-blanket',
   'how-it-works': '/how-it-works',
   'fabric-guide': '/fabric-guide',
   gallery: '/gallery',
@@ -125,8 +121,6 @@ export default function App() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(SHOWCASE_PRODUCTS[0]);
-  const [customSeedProduct, setCustomSeedProduct] = useState<Product | null>(null);
-  const [customSeedSize, setCustomSeedSize] = useState<BlanketSize | null>(null);
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
@@ -142,12 +136,17 @@ export default function App() {
     const initial = getRouteFromLocation();
     return initial === 'shop' || initial === 'product';
   });
-  const [designedCustom, setDesignedCustom] = useState(() => getRouteFromLocation() === 'custom');
+  const [viewedStudioGuide, setViewedStudioGuide] = useState(() => {
+    const initial = getRouteFromLocation();
+    return initial === 'how-it-works' || initial === 'fabric-guide' || initial === 'gallery';
+  });
 
   const navigate = useCallback((nextRoute: PageRoute) => {
     setRoute(nextRoute);
     if (nextRoute === 'shop' || nextRoute === 'product') setExploredShop(true);
-    if (nextRoute === 'custom') setDesignedCustom(true);
+    if (nextRoute === 'how-it-works' || nextRoute === 'fabric-guide' || nextRoute === 'gallery') {
+      setViewedStudioGuide(true);
+    }
     const nextPath = ROUTE_TO_PATH[nextRoute] || '/';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
@@ -160,7 +159,9 @@ export default function App() {
       const next = getRouteFromLocation();
       setRoute(next);
       if (next === 'shop' || next === 'product') setExploredShop(true);
-      if (next === 'custom') setDesignedCustom(true);
+      if (next === 'how-it-works' || next === 'fabric-guide' || next === 'gallery') {
+        setViewedStudioGuide(true);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -298,10 +299,6 @@ export default function App() {
       product: {
         title: `${selectedProduct?.title || 'Memory Blanket'} — Baby Memory`,
         description: selectedProduct?.subtitle || defaultDesc,
-      },
-      custom: {
-        title: 'Design Custom Memory Blanket — Baby Memory',
-        description: 'Customize colors, layout, and name embroidery for a bespoke quilt sewn from your baby’s clothes.',
       },
       'how-it-works': {
         title: 'How Baby Memory Works — 10-Step Studio Process',
@@ -482,25 +479,6 @@ export default function App() {
             settings={settings}
             onBack={() => navigate('shop')}
             onAddToCart={(prod, size, emb, qty) => handleAddToCart(prod, size, emb, qty)}
-            onCustomizeProduct={(prod, size) => {
-              setCustomSeedProduct(prod);
-              setCustomSeedSize(size);
-              navigate('custom');
-            }}
-          />
-        )}
-
-        {route === 'custom' && (
-          <CustomBlanketPage
-            products={products}
-            settings={settings}
-            health={health}
-            initialProduct={customSeedProduct}
-            initialSize={customSeedSize}
-            onAddCustomToCart={(prod, size, emb, design) =>
-              handleAddToCart(prod, size, emb, 1, design)
-            }
-            onNavigate={navigate}
           />
         )}
 
@@ -588,7 +566,7 @@ export default function App() {
             accessToken={accessToken}
             memberUser={memberUser}
             exploredShop={exploredShop}
-            designedCustom={designedCustom}
+            viewedStudioGuide={viewedStudioGuide}
             hasCartItems={cartItems.length > 0}
             onSelectCouponForCheckout={(code, goCheckout) => {
               setPreselectedCouponCode(code);
